@@ -198,7 +198,7 @@
     }
   },
   "fileDropzone": {
-    "helperText": "The archive must include package.json and a build script, and the output must be written to dist/.",
+    "helperText": "Supports a build project with package.json/build output or a static HTML package with index.html/assets (a single HTML entry is also accepted). The format is detected automatically.",
     "prompt": "Drag a source zip here or click to upload",
     "remove": "Remove file"
   },

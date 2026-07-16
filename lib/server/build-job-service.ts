@@ -28,7 +28,13 @@ import {
   publishBuildJobLogChunk,
   publishBuildJobLogStatus,
 } from '@/lib/server/build-job-log-stream';
-import { ensureAppDirectories, extractZipToTemp, findFileRoot, publishExtractedDir } from '@/lib/server/fs-utils';
+import {
+  ensureAppDirectories,
+  extractZipToTemp,
+  findFileRoot,
+  findStaticSiteRoot,
+  publishExtractedDir,
+} from '@/lib/server/fs-utils';
 import { serializeUploadRecord } from '@/lib/server/serializers';
 import { createSourceSnapshot, scheduleSourceSnapshotIndexBuild } from '@/lib/server/source-snapshot-service';
 import { buildBuildJobStageText, isBuildJobLogStep, isBuildJobLogStreamStep } from '@/lib/ui/build-job-log';
@@ -324,9 +330,16 @@ async function runBuildJob(jobId: number) {
     await fse.ensureDir(extractPath);
     await extractZipToTemp(archivePath, extractPath);
 
-    const projectRoot = await findFileRoot(extractPath, 'package.json');
+    const packageRoot = await findFileRoot(extractPath, 'package.json');
+    const staticSite = packageRoot ? null : await findStaticSiteRoot(extractPath);
+    const projectRoot = packageRoot ?? staticSite?.rootDir;
     if (!projectRoot) {
-      throw new Error('源码包中必须包含 package.json');
+      throw new Error('源码包中必须包含 package.json 和 build 脚本，或一个 HTML 入口');
+    }
+
+    const isStaticSite = packageRoot === null;
+    if (staticSite && path.basename(staticSite.entryPath) !== 'index.html') {
+      await fs.copyFile(staticSite.entryPath, path.join(staticSite.rootDir, 'index.html'));
     }
 
     const targetVersion = await prisma.productVersion.findFirst({
@@ -348,86 +361,93 @@ async function runBuildJob(jobId: number) {
       sourceDir: projectRoot,
     });
 
-    const packageManager = await detectPackageManager(projectRoot);
-    const packageJson = await readProjectPackageJson(projectRoot);
-    steps = await markStep(
-      jobId,
-      steps,
-      'extract',
-      'success',
-      `已识别项目 ${packageJson.name || '未命名项目'}，使用 ${packageManager}`,
-    );
+    if (isStaticSite) {
+      steps = await markStep(jobId, steps, 'extract', 'success', '已识别纯 HTML 静态站点');
+      steps = await markStep(jobId, steps, 'install', 'success', '纯 HTML 静态站点无需安装依赖');
+      steps = await markStep(jobId, steps, 'build', 'success', '纯 HTML 静态站点无需执行构建');
+    } else {
+      const packageManager = await detectPackageManager(projectRoot);
+      const packageJson = await readProjectPackageJson(projectRoot);
+      steps = await markStep(
+        jobId,
+        steps,
+        'extract',
+        'success',
+        `已识别项目 ${packageJson.name || '未命名项目'}，使用 ${packageManager}`,
+      );
 
-    // 删除已有的 node_modules，确保全新安装（避免跨平台或不完整的依赖）
-    const nodeModulesPath = path.join(projectRoot, 'node_modules');
-    await fse.remove(nodeModulesPath).catch(() => {});
-    const packageManagerCacheDir = path.join(jobDir, packageManager === 'pnpm' ? 'pnpm-store' : 'npm-cache');
+      // 删除已有的 node_modules，确保全新安装（避免跨平台或不完整的依赖）
+      const nodeModulesPath = path.join(projectRoot, 'node_modules');
+      await fse.remove(nodeModulesPath).catch(() => {});
+      const packageManagerCacheDir = path.join(jobDir, packageManager === 'pnpm' ? 'pnpm-store' : 'npm-cache');
 
-    steps = await markStep(jobId, steps, 'install', 'running', `正在使用 ${packageManager} 安装依赖`);
-    activeLogStep = 'install';
-    activeLogSink = await createBuildJobLiveLogSink(jobId, workspacePath, 'install');
-    const installResult = await runShellCommand(
-      await getInstallCommand(projectRoot, packageManager, {
-        cacheDir: packageManagerCacheDir,
-        registry: process.env.BUILD_JOB_NPM_REGISTRY,
-      }),
-      projectRoot,
-      {
+      steps = await markStep(jobId, steps, 'install', 'running', `正在使用 ${packageManager} 安装依赖`);
+      activeLogStep = 'install';
+      activeLogSink = await createBuildJobLiveLogSink(jobId, workspacePath, 'install');
+      const installResult = await runShellCommand(
+        await getInstallCommand(projectRoot, packageManager, {
+          cacheDir: packageManagerCacheDir,
+          registry: process.env.BUILD_JOB_NPM_REGISTRY,
+        }),
+        projectRoot,
+        {
+          onChunk: (chunk) => activeLogSink?.append(chunk),
+        },
+      );
+      await activeLogSink.close();
+      activeLogSink = null;
+
+      if (installResult.code !== 0) {
+        const installMessage = `依赖安装失败\n${summarizeOutput(installResult.output, '依赖安装失败')}`;
+        publishBuildJobLogStatus(jobId, 'install', 'failed', installMessage);
+        activeLogStep = null;
+        throw new Error(installMessage);
+      }
+      steps = await markStep(jobId, steps, 'install', 'success', summarizeOutput(installResult.output, '依赖安装完成'));
+      publishBuildJobLogStatus(jobId, 'install', 'success');
+      activeLogStep = null;
+
+      const openFileLimitError = await getOpenFileLimitErrorMessage();
+      if (openFileLimitError) {
+        throw new Error(openFileLimitError);
+      }
+
+      steps = await markStep(jobId, steps, 'build', 'running', '正在执行构建脚本');
+      activeLogStep = 'build';
+      activeLogSink = await createBuildJobLiveLogSink(jobId, workspacePath, 'build');
+      const buildResult = await runShellCommand(`${packageManager} run build`, projectRoot, {
         onChunk: (chunk) => activeLogSink?.append(chunk),
-      },
-    );
-    await activeLogSink.close();
-    activeLogSink = null;
+      });
+      await activeLogSink.close();
+      activeLogSink = null;
 
-    if (installResult.code !== 0) {
-      const installMessage = `依赖安装失败\n${summarizeOutput(installResult.output, '依赖安装失败')}`;
-      publishBuildJobLogStatus(jobId, 'install', 'failed', installMessage);
+      if (buildResult.code !== 0) {
+        const buildMessage = `项目构建失败\n${summarizeOutput(buildResult.output, '项目构建失败')}`;
+        publishBuildJobLogStatus(jobId, 'build', 'failed', buildMessage);
+        activeLogStep = null;
+        throw new Error(buildMessage);
+      }
+      steps = await markStep(jobId, steps, 'build', 'success', summarizeOutput(buildResult.output, '项目构建完成'));
+      publishBuildJobLogStatus(jobId, 'build', 'success');
       activeLogStep = null;
-      throw new Error(installMessage);
-    }
-    steps = await markStep(jobId, steps, 'install', 'success', summarizeOutput(installResult.output, '依赖安装完成'));
-    publishBuildJobLogStatus(jobId, 'install', 'success');
-    activeLogStep = null;
-
-    const openFileLimitError = await getOpenFileLimitErrorMessage();
-    if (openFileLimitError) {
-      throw new Error(openFileLimitError);
     }
 
-    steps = await markStep(jobId, steps, 'build', 'running', '正在执行构建脚本');
-    activeLogStep = 'build';
-    activeLogSink = await createBuildJobLiveLogSink(jobId, workspacePath, 'build');
-    const buildResult = await runShellCommand(`${packageManager} run build`, projectRoot, {
-      onChunk: (chunk) => activeLogSink?.append(chunk),
-    });
-    await activeLogSink.close();
-    activeLogSink = null;
-
-    if (buildResult.code !== 0) {
-      const buildMessage = `项目构建失败\n${summarizeOutput(buildResult.output, '项目构建失败')}`;
-      publishBuildJobLogStatus(jobId, 'build', 'failed', buildMessage);
-      activeLogStep = null;
-      throw new Error(buildMessage);
-    }
-    steps = await markStep(jobId, steps, 'build', 'success', summarizeOutput(buildResult.output, '项目构建完成'));
-    publishBuildJobLogStatus(jobId, 'build', 'success');
-    activeLogStep = null;
-
-    steps = await markStep(jobId, steps, 'normalize', 'running', '正在规范化 dist 资源路径');
-    const distDir = path.join(projectRoot, 'dist');
+    const outputLabel = isStaticSite ? '静态站点' : 'dist';
+    steps = await markStep(jobId, steps, 'normalize', 'running', `正在规范化 ${outputLabel} 资源路径`);
+    const distDir = isStaticSite ? projectRoot : path.join(projectRoot, 'dist');
     const normalizeResult = await normalizeBuildOutputPaths(distDir);
     const normalizeMessage = normalizeResult.rewritten
       ? `已自动修正 ${normalizeResult.rewrittenFilesCount} 个文件中的 ${normalizeResult.rewrittenCount} 处资源路径`
       : '未发现需要修正的资源路径';
     steps = await markStep(jobId, steps, 'normalize', 'success', normalizeMessage);
 
-    steps = await markStep(jobId, steps, 'validate', 'running', '正在校验 dist 产物');
+    steps = await markStep(jobId, steps, 'validate', 'running', `正在校验 ${outputLabel} 产物`);
     await validateBuildOutput(distDir);
-    steps = await markStep(jobId, steps, 'validate', 'success', 'dist/index.html 校验通过');
+    steps = await markStep(jobId, steps, 'validate', 'success', `${isStaticSite ? 'index.html' : 'dist/index.html'} 校验通过`);
 
-    steps = await markStep(jobId, steps, 'publish', 'running', '正在发布 dist 目录');
+    steps = await markStep(jobId, steps, 'publish', 'running', `正在发布 ${outputLabel} 目录`);
     publishedPath = await publishExtractedDir(job.userId, job.productKey, job.version, distDir);
-    steps = await markStep(jobId, steps, 'publish', 'success', 'dist 已发布到预览目录');
+    steps = await markStep(jobId, steps, 'publish', 'success', `${outputLabel} 已发布到预览目录`);
 
     await finalizeBuildJobSuccess(jobId, publishedPath, steps);
     if (snapshotVersionId !== null && typeof scheduleSourceSnapshotIndexBuild === 'function') {

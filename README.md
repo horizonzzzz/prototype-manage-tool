@@ -29,7 +29,7 @@ Under the hood, the app stores:
 
 ## Features
 
-- Upload a `.zip` frontend project and build it with `pnpm` or `npm`
+- Upload a `.zip` frontend project or static HTML package; build projects use `pnpm` or `npm`
 - Publish product versions and manage default or offline states
 - Browse published versions from a dedicated preview UI
 - Expose published source trees through a remote MCP endpoint
@@ -187,11 +187,11 @@ Available tools:
 Uploads are intentionally strict:
 
 - only `.zip` archives are accepted
-- the archive must include `package.json`
-- only `pnpm` and `npm` projects are supported
-- the project must define a `build` script
-- publishable output must come from `dist/`
-- `dist/index.html` must use relative asset paths
+- an archive must contain either a `package.json` with a `build` script, or `index.html`/one uniquely named `.html` entry
+- only `pnpm` and `npm` are supported for build projects
+- build-project output must come from `dist/`; static HTML packages publish their detected site root
+- non-`index.html` static entries receive an `index.html` copy for the fixed preview entry URL
+- HTML/CSS asset references must resolve as relative paths after normalization
 
 ## Project Layout
 

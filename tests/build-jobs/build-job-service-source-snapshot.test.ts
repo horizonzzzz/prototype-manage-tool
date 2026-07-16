@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import path from 'node:path';
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -6,12 +7,14 @@ const {
   spawnMock,
   readFileMock,
   writeFileMock,
+  copyFileMock,
   createWriteStreamMock,
   detectPackageManagerMock,
   normalizeBuildOutputPathsMock,
   validateBuildOutputMock,
   extractZipToTempMock,
   findFileRootMock,
+  findStaticSiteRootMock,
   publishExtractedDirMock,
   createSourceSnapshotMock,
   scheduleSourceSnapshotIndexBuildMock,
@@ -30,12 +33,14 @@ const {
   spawnMock: vi.fn(),
   readFileMock: vi.fn(),
   writeFileMock: vi.fn(),
+  copyFileMock: vi.fn(),
   createWriteStreamMock: vi.fn(),
   detectPackageManagerMock: vi.fn(),
   normalizeBuildOutputPathsMock: vi.fn(),
   validateBuildOutputMock: vi.fn(),
   extractZipToTempMock: vi.fn(),
   findFileRootMock: vi.fn(),
+  findStaticSiteRootMock: vi.fn(),
   publishExtractedDirMock: vi.fn(),
   createSourceSnapshotMock: vi.fn(),
   scheduleSourceSnapshotIndexBuildMock: vi.fn(),
@@ -60,6 +65,7 @@ vi.mock('node:fs/promises', () => ({
   default: {
     readFile: readFileMock,
     writeFile: writeFileMock,
+    copyFile: copyFileMock,
   },
   readFile: readFileMock,
   writeFile: writeFileMock,
@@ -80,6 +86,7 @@ vi.mock('@/lib/server/fs-utils', () => ({
   ensureAppDirectories: vi.fn(),
   extractZipToTemp: extractZipToTempMock,
   findFileRoot: findFileRootMock,
+  findStaticSiteRoot: findStaticSiteRootMock,
   publishExtractedDir: publishExtractedDirMock,
 }));
 
@@ -186,10 +193,12 @@ describe('build-job-service source snapshot integration', () => {
       throw new Error(`unexpected read: ${targetPath}`);
     });
     writeFileMock.mockResolvedValue(undefined);
+    copyFileMock.mockResolvedValue(undefined);
     ensureDirMock.mockResolvedValue(undefined);
     removeMock.mockResolvedValue(undefined);
     extractZipToTempMock.mockResolvedValue(undefined);
     findFileRootMock.mockResolvedValue('/tmp/project-root');
+    findStaticSiteRootMock.mockResolvedValue(null);
     publishExtractedDirMock.mockResolvedValue('C:/published/crm/v1.0.0');
     createSourceSnapshotMock.mockRejectedValue(new Error('snapshot generation failed'));
     scheduleSourceSnapshotIndexBuildMock.mockResolvedValue(undefined);
@@ -260,6 +269,39 @@ describe('build-job-service source snapshot integration', () => {
         }),
       }),
     );
+  });
+
+  test('publishes a static HTML package without package-manager detection or build', async () => {
+    createSourceSnapshotMock.mockResolvedValue({
+      rootPath: 'C:/source-snapshots/crm/v1.0.0',
+      fileCount: 2,
+      totalBytes: 2048,
+    });
+    findFileRootMock.mockResolvedValueOnce(null);
+    findStaticSiteRootMock.mockResolvedValueOnce({
+      rootDir: '/tmp/static-root',
+      entryPath: '/tmp/static-root/prototype.html',
+    });
+
+    scheduleBuildJob(7);
+
+    await waitUntil(() => {
+      expect(publishExtractedDirMock).toHaveBeenCalledTimes(1);
+    });
+
+    expect(copyFileMock).toHaveBeenCalledWith('/tmp/static-root/prototype.html', path.join('/tmp/static-root', 'index.html'));
+    expect(createSourceSnapshotMock).toHaveBeenCalledWith({
+      userId: 'user-1',
+      versionId: 701,
+      productKey: 'crm',
+      version: 'v1.0.0',
+      sourceDir: '/tmp/static-root',
+    });
+    expect(detectPackageManagerMock).not.toHaveBeenCalled();
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(normalizeBuildOutputPathsMock).toHaveBeenCalledWith('/tmp/static-root');
+    expect(validateBuildOutputMock).toHaveBeenCalledWith('/tmp/static-root');
+    expect(publishExtractedDirMock).toHaveBeenCalledWith('user-1', 'crm', 'v1.0.0', '/tmp/static-root');
   });
 
   test('continues to package-manager detection after snapshot generation succeeds', async () => {

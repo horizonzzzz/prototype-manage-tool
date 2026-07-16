@@ -198,7 +198,7 @@
     }
   },
   "fileDropzone": {
-    "helperText": "压缩包内需包含 package.json 和 build 脚本，构建产物固定输出到 dist/",
+    "helperText": "支持包含 package.json/build 产物的项目，或包含 index.html/静态资源的纯 HTML 压缩包（也支持唯一的 HTML 入口），系统会自动识别",
     "prompt": "拖拽或点击上传源码 zip",
     "remove": "移除文件"
   },

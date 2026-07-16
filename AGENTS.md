@@ -151,10 +151,10 @@ Flow:
 1. User uploads a `.zip` archive from admin.
 2. Upload is recorded as an `UploadRecord`.
 3. Archive is extracted into a build workspace under `data/build-jobs/`.
-4. The code locates the effective project root by finding `package.json`.
-5. The build job installs dependencies with `pnpm` or `npm`.
-6. The build runs via the project's `build` script.
-7. `dist/` output is validated and normalized.
+4. The code locates a build-project root by finding `package.json`; when no package file exists, it locates a static site root with `index.html` or a single HTML entry.
+5. Build projects install dependencies with `pnpm` or `npm`; static HTML packages skip dependency installation.
+6. Build projects run their `build` script; static HTML packages skip the build.
+7. Build-project `dist/` output, or the static site root, is validated and normalized.
 8. Published files are copied into `data/prototypes/<userId>/<product>/<version>/`.
 9. A source snapshot is copied into `data/source-snapshots/<userId>/<product>/<version>/`.
 10. `ProductVersion` is marked `published`, and default version may be assigned automatically.
@@ -164,10 +164,11 @@ Flow:
 Current upload constraints:
 
 - only `.zip` uploads are accepted
-- archive must include `package.json`
-- only `pnpm` and `npm` projects are supported
-- project must define a `build` script
-- publishable output must come from `dist/`
+- an archive must contain either a `package.json` with a `build` script, or a static HTML entry (`index.html` or one uniquely named `.html` file)
+- only `pnpm` and `npm` are supported for build projects
+- build-project output must come from `dist/`; static HTML packages publish their detected site root
+- static HTML packages with a non-`index.html` entry receive an `index.html` copy for the fixed preview entry URL
+- multiple HTML entries without `index.html` are rejected instead of being selected arbitrarily
 - `dist/index.html` must use relative asset paths
 - root-absolute asset references like `/assets/...` are rejected
 

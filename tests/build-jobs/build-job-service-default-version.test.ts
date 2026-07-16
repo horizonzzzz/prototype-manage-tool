@@ -88,6 +88,7 @@ vi.mock('@/lib/server/fs-utils', () => ({
   ensureAppDirectories: ensureAppDirectoriesMock,
   extractZipToTemp: extractZipToTempMock,
   findFileRoot: findFileRootMock,
+  findStaticSiteRoot: vi.fn(),
   publishExtractedDir: publishExtractedDirMock,
 }));
 

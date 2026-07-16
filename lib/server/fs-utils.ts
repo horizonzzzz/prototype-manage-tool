@@ -127,6 +127,51 @@ export async function findIndexRoot(startDir: string): Promise<string | null> {
   return findFileRoot(startDir, 'index.html');
 }
 
+type StaticSiteRoot = {
+  rootDir: string;
+  entryPath: string;
+};
+
+export async function findStaticSiteRoot(startDir: string): Promise<StaticSiteRoot | null> {
+  const entries = await fs.readdir(startDir, { withFileTypes: true });
+  const htmlFiles = entries.filter(
+    (entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === '.html',
+  );
+  const indexFile = htmlFiles.find((entry) => entry.name.toLowerCase() === 'index.html');
+
+  if (indexFile) {
+    return {
+      rootDir: startDir,
+      entryPath: path.join(startDir, indexFile.name),
+    };
+  }
+
+  if (htmlFiles.length > 1) {
+    throw new Error('静态源码包中存在多个 HTML 文件，无法自动确定入口；请保留 index.html 或仅保留一个 HTML 文件');
+  }
+
+  const candidates: StaticSiteRoot[] = htmlFiles.length === 1
+    ? [{ rootDir: startDir, entryPath: path.join(startDir, htmlFiles[0].name) }]
+    : [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+
+    const found = await findStaticSiteRoot(path.join(startDir, entry.name));
+    if (found) {
+      candidates.push(found);
+    }
+  }
+
+  if (candidates.length > 1) {
+    throw new Error('静态源码包中存在多个 HTML 入口，无法自动确定入口；请保留一个入口文件');
+  }
+
+  return candidates[0] ?? null;
+}
+
 export async function findFileRoot(startDir: string, fileName: string): Promise<string | null> {
   const entries = await fs.readdir(startDir, { withFileTypes: true });
 

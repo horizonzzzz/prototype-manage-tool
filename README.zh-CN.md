@@ -29,7 +29,7 @@ Prototype Manage Tool 适合需要在内部快速发布前端原型、但不想�
 
 ## 功能
 
-- 上传 `.zip` 前端项目，并使用 `pnpm` 或 `npm` 完成构建
+- 上传 `.zip` 前端项目或纯 HTML 压缩包；项目模式使用 `pnpm` 或 `npm` 完成构建
 - 发布版本，并管理默认版本或下线状态
 - 在独立预览页中浏览已发布版本
 - 通过远程 MCP 接口暴露源码树
@@ -187,11 +187,11 @@ Prototype Manage Tool 适合需要在内部快速发布前端原型、但不想�
 上传规则保持严格：
 
 - 只接受 `.zip` 压缩包
-- 压缩包必须包含 `package.json`
-- 当前只支持 `pnpm` 和 `npm` 项目
-- 项目必须定义 `build` 脚本
-- 可发布产物必须来自 `dist/`
-- `dist/index.html` 必须使用相对资源路径
+- 压缩包需包含 `package.json` 和 `build` 脚本，或包含 `index.html`/唯一的 HTML 入口文件
+- 项目模式只支持 `pnpm` 和 `npm`
+- 项目模式的可发布产物必须来自 `dist/`；纯 HTML 模式直接发布识别到的站点根目录
+- 非 `index.html` 的纯 HTML 入口会复制为 `index.html`，以匹配固定的预览入口
+- HTML/CSS 资源引用经过规范化后必须能使用相对路径解析
 
 ## 项目结构
 
