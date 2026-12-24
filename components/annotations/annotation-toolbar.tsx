@@ -70,9 +70,7 @@ export function AnnotationToolbar({
   const handleCopyShareLink = async () => {
     try {
       const url = new URL(shareUrl, window.location.origin);
-      if (locale !== 'zh') {
-        url.pathname = url.pathname.replace(/^\/(?!en\/|zh\/)/, `/${locale}/`);
-      }
+      url.pathname = url.pathname.replace(/^\/(?!en\/|zh\/)/, `/${locale}/`);
       const copied = await copyText(url.toString());
       if (copied) {
         toast.success(t('toolbar.shareCopied'));

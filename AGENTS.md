@@ -10,9 +10,10 @@ Prototype Manage Tool is a self-hosted platform for publishing static frontend p
 The application now uses Auth.js email/password authentication.
 All admin, preview, product, version, and build-job data is user-owned and isolated by account.
 
-There are three primary user-facing surfaces:
+There are four primary user-facing surfaces:
 
 - `/preview`: browse published prototypes and switch product/version
+- `/[locale]/s/[token]` (entry URL `/s/[token]`): public capability-link full-screen prototype viewer with DOM-node selection and persistent annotations (no login required)
 - `/admin`: create products, upload source archives, monitor build jobs, publish versions, set defaults, take versions offline, delete products or versions
 - `/system`: admin-only system management surface for user listing, profile updates, password resets (excluding env-managed admin), MCP key management, scoped prototype management, and audit logs
 
@@ -131,7 +132,10 @@ Main models:
 - `User`: Auth.js account owner for all application data, including `role` (`user` | `admin`)
 - `AdminAuditLog`: audit trail of admin mutations across user accounts, MCP keys, and scoped prototypes
 - `Product`: stable product identity keyed by `key`
-- `ProductVersion`: version metadata, publish status, default flag, storage location, preview entry URL
+- `ProductVersion`: version metadata, publish status, default flag, storage location, preview entry URL (`/s/<token>`), and `annotationSeq` counter for per-version `#N` annotation numbering
+- `PrototypeShare`: revocable/expirable capability share token per published `ProductVersion` (`allowComments`, `revokedAt`, `expiresAt`)
+- `PrototypeAnnotation`: persistent DOM-anchored annotation on a `ProductVersion` (`kind`: `comment` | `owner_note`, `status`: `open` | `resolved`, dual auth/guest identity with hashed `guestTokenHash`, composite `anchorJson`)
+- `PrototypeAnnotationReply`: threaded replies attached to a `PrototypeAnnotation` (cascades on annotation/version deletion)
 - `SourceSnapshot`: persisted source tree for a published version
 - `SourceIndexArtifact`: persisted code-understanding artifact derived from a ready source snapshot
 - `UploadRecord`: build-job state, logs, archive path, workspace path, published path
@@ -177,20 +181,35 @@ Current upload constraints:
 - `dist/index.html` must use relative asset paths
 - root-absolute asset references like `/assets/...` are rejected
 
-## Preview Model
+## Preview and Annotation Model
 
-Preview is driven by published versions and manifest resolution.
+Preview is driven by published versions, manifest resolution, and capability share tokens.
+The legacy `/prototypes/<ownerId>/<productKey>/<version>/...` direct route has been removed.
 
 Relevant files:
 
-- [app/preview/page.tsx](/D:/Work/prototype-manage-tool/app/preview/page.tsx)
+- [app/[locale]/(preview)/preview/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(preview)/preview/page.tsx)
+- [app/[locale]/(preview)/s/[token]/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(preview)/s/[token]/page.tsx)
+- [app/p/[token]/[...slug]/route.ts](/D:/Work/prototype-manage-tool/app/p/[token]/[...slug]/route.ts)
 - [components/preview/preview-product-list.tsx](/D:/Work/prototype-manage-tool/components/preview/preview-product-list.tsx)
 - [components/preview/preview-viewer-dialog.tsx](/D:/Work/prototype-manage-tool/components/preview/preview-viewer-dialog.tsx)
+- [components/annotations/prototype-annotation-stage.tsx](/D:/Work/prototype-manage-tool/components/annotations/prototype-annotation-stage.tsx)
+- [lib/domain/annotation.ts](/D:/Work/prototype-manage-tool/lib/domain/annotation.ts)
+- [lib/server/share-service.ts](/D:/Work/prototype-manage-tool/lib/server/share-service.ts)
+- [lib/server/annotation-service.ts](/D:/Work/prototype-manage-tool/lib/server/annotation-service.ts)
+- [lib/ui/dom-anchor.ts](/D:/Work/prototype-manage-tool/lib/ui/dom-anchor.ts)
 - [lib/server/manifest-service.ts](/D:/Work/prototype-manage-tool/lib/server/manifest-service.ts)
 - [lib/domain/preview.ts](/D:/Work/prototype-manage-tool/lib/domain/preview.ts)
-- [app/prototypes/[...slug]/route.ts](/D:/Work/prototype-manage-tool/app/prototypes/[...slug]/route.ts)
 
-The preview UI does not build prototypes itself. It reads metadata, picks a version, and serves already-published static files.
+Key runtime rules:
+
+- `ProductVersion.entryUrl` stores the locale-neutral share route `/s/<token>`, which `proxy.ts` negotiates to `/[locale]/s/[token]`.
+- Published static files are served only through `/p/<token>/<...slug>` (excluded from `next-intl` in `proxy.ts` via `p(?:/|$)`), validating an active `PrototypeShare` token and `status === 'published'`.
+- Share pages and `/api/shares/[token]/*` endpoints allow anonymous viewing, commenting, and replies without registration; anonymous visitors receive an `HttpOnly` `pmt_guest_token` cookie stored only as a SHA-256 hash (`guestTokenHash`) for edit/delete ownership.
+- Owner exclusive notes (`kind: 'owner_note'`) are highlighted with semantic `warning` tokens and may only be created, edited, deleted, or resolved by the authenticated prototype owner or an admin (`403` otherwise); anonymous users may still reply to them when `allowComments` is enabled.
+- Resetting a share token (`POST /api/versions/[id]/share/rotate`) soft-revokes old tokens while preserving all `PrototypeAnnotation` rows attached to `ProductVersion`.
+- `getManifest()` lazily backfills an active `PrototypeShare` for any published version missing one.
+- The annotation overlay renders in the parent shell over a strictly aligned same-origin `iframe`, avoiding modifications to published static HTML artifacts.
 
 Locale behavior:
 
@@ -299,6 +318,7 @@ There are targeted tests for the most important backend flows. If you change one
 
 - source snapshots and MCP: `tests/source-snapshots/source-snapshot-service.test.ts`, `tests/source-snapshots/source-index-service.test.ts`, `tests/mcp/mcp-route.test.ts`
 - upload/build flow: `tests/upload/upload-service.test.ts`, `tests/build-jobs/build-job-service-source-snapshot.test.ts`
+- shares, asset proxy, and DOM annotations: `tests/annotations/*.test.ts`, `tests/routes/prototype-asset-route.test.ts`, `tests/routes/shares-annotations-route.test.ts`
 
 ## Release Rules
 
@@ -352,7 +372,8 @@ If the task is about:
 
 - upload/build failures: start in [lib/server/build-job-service.ts](/D:/Work/prototype-manage-tool/lib/server/build-job-service.ts)
 - publish/default/offline/delete behavior: start in [lib/server/upload-service.ts](/D:/Work/prototype-manage-tool/lib/server/upload-service.ts)
-- preview selection or broken preview routing: start in [lib/server/manifest-service.ts](/D:/Work/prototype-manage-tool/lib/server/manifest-service.ts) and [app/prototypes/[...slug]/route.ts](/D:/Work/prototype-manage-tool/app/prototypes/[...slug]/route.ts)
+- preview selection or broken preview routing: start in [lib/server/manifest-service.ts](/D:/Work/prototype-manage-tool/lib/server/manifest-service.ts), [lib/server/share-service.ts](/D:/Work/prototype-manage-tool/lib/server/share-service.ts), and [app/p/[token]/[...slug]/route.ts](/D:/Work/prototype-manage-tool/app/p/[token]/[...slug]/route.ts)
+- DOM node selection, share page, or annotations: start in [app/[locale]/(preview)/s/[token]/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(preview)/s/[token]/page.tsx), [components/annotations/prototype-annotation-stage.tsx](/D:/Work/prototype-manage-tool/components/annotations/prototype-annotation-stage.tsx), [lib/ui/dom-anchor.ts](/D:/Work/prototype-manage-tool/lib/ui/dom-anchor.ts), and [lib/server/annotation-service.ts](/D:/Work/prototype-manage-tool/lib/server/annotation-service.ts)
 - locale-aware page routing or translation issues: start in [proxy.ts](/D:/Work/prototype-manage-tool/proxy.ts), [i18n/routing.ts](/D:/Work/prototype-manage-tool/i18n/routing.ts), [i18n/request.ts](/D:/Work/prototype-manage-tool/i18n/request.ts), and [app/[locale]/layout.tsx](/D:/Work/prototype-manage-tool/app/[locale]/layout.tsx)
 - MCP connectivity or tool behavior: start in [app/api/mcp/route.ts](/D:/Work/prototype-manage-tool/app/api/mcp/route.ts) and [lib/server/prototype-mcp-server.ts](/D:/Work/prototype-manage-tool/lib/server/prototype-mcp-server.ts)
 - source read/search correctness: start in [lib/server/source-snapshot-service.ts](/D:/Work/prototype-manage-tool/lib/server/source-snapshot-service.ts)

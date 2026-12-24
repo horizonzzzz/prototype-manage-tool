@@ -239,6 +239,7 @@ export function PrototypeAnnotationStage({
   const initialHandledRef = useRef(false);
   const cleanupIframeRef = useRef<(() => void) | null>(null);
   const rafRef = useRef<number | null>(null);
+  const resolveTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
   const updateRectsRef = useRef<() => void>(() => {});
   const fetchAnnotationsRef = useRef<(mode: 'initial' | 'silent' | 'manual') => Promise<boolean>>(
@@ -638,6 +639,18 @@ export function PrototypeAnnotationStage({
     [clearHover],
   );
 
+  const handleIframePointerDown = useCallback((event: MouseEvent) => {
+    if (composerRef.current) return;
+    if (!inspectingRef.current) return;
+    const target = pickInspectableTarget(event.target as Element | null);
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === 'function') {
+      event.stopImmediatePropagation();
+    }
+  }, []);
+
   const handleIframeClick = useCallback((event: MouseEvent) => {
     if (composerRef.current) return;
     if (!inspectingRef.current) return;
@@ -692,13 +705,26 @@ export function PrototypeAnnotationStage({
     };
 
     const onMove = (event: Event) => handleIframePointerMove(event as MouseEvent);
+    const onPointerDown = (event: Event) => handleIframePointerDown(event as MouseEvent);
     const onClick = (event: Event) => handleIframeClick(event as MouseEvent);
     const onKeyDown = (event: Event) => handlersRef.current?.keyDown(event as KeyboardEvent, true);
     const onKeyUp = (event: Event) => handlersRef.current?.keyUp(event as KeyboardEvent);
     const onLayoutChange = () => scheduleRects();
+    const onDomMutation = () => {
+      scheduleRects();
+      if (resolveTimerRef.current !== null) return;
+      // 动态弹窗、Tab 或条件渲染切换时重新解析锚点，避免图钉停留在旧的 hidden/orphaned 缓存中。
+      resolveTimerRef.current = window.setTimeout(() => {
+        resolveTimerRef.current = null;
+        resolveAll();
+        updateRectsNow();
+      }, 120);
+    };
 
     doc.addEventListener('pointermove', onMove, true);
     doc.addEventListener('mousemove', onMove, true);
+    doc.addEventListener('pointerdown', onPointerDown, true);
+    doc.addEventListener('mousedown', onPointerDown, true);
     doc.addEventListener('click', onClick, true);
     doc.addEventListener('scroll', onLayoutChange, true);
     win.addEventListener('resize', onLayoutChange);
@@ -712,20 +738,20 @@ export function PrototypeAnnotationStage({
 
     let observer: MutationObserver | null = null;
     if (typeof MutationObserver !== 'undefined' && doc.documentElement) {
-      observer = new MutationObserver(() => {
-        scheduleRects();
-      });
+      observer = new MutationObserver(onDomMutation);
       observer.observe(doc.documentElement, {
         subtree: true,
         childList: true,
         attributes: true,
-        characterData: true,
+        attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-hidden'],
       });
     }
 
     cleanupIframeRef.current = () => {
       doc!.removeEventListener('pointermove', onMove, true);
       doc!.removeEventListener('mousemove', onMove, true);
+      doc!.removeEventListener('pointerdown', onPointerDown, true);
+      doc!.removeEventListener('mousedown', onPointerDown, true);
       doc!.removeEventListener('click', onClick, true);
       doc!.removeEventListener('scroll', onLayoutChange, true);
       win!.removeEventListener('resize', onLayoutChange);
@@ -736,6 +762,10 @@ export function PrototypeAnnotationStage({
       restorePush();
       restoreReplace();
       observer?.disconnect();
+      if (resolveTimerRef.current !== null) {
+        window.clearTimeout(resolveTimerRef.current);
+        resolveTimerRef.current = null;
+      }
     };
 
     resolveAll();
@@ -754,6 +784,7 @@ export function PrototypeAnnotationStage({
     clearHover,
     closeComposer,
     handleIframeClick,
+    handleIframePointerDown,
     handleIframePointerMove,
     resolveAll,
     scheduleRects,
