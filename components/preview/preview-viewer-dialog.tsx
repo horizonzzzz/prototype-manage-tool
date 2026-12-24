@@ -3,10 +3,13 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Monitor, Smartphone, Tablet, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useSession } from 'next-auth/react';
 
+import { PrototypeAnnotationStage } from '@/components/annotations/prototype-annotation-stage';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import type { ProductVersionManifest } from '@/lib/types';
+import { isAdminRole } from '@/lib/domain/roles';
+import type { ProductVersionManifest, ShareViewerContext } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type PreviewDevice = 'desktop' | 'tablet' | 'mobile';
@@ -36,6 +39,18 @@ export function PreviewViewerDialog({
 }: PreviewViewerDialogProps) {
   const t = useTranslations('preview.viewer');
   const [device, setDevice] = useState<PreviewDevice>('desktop');
+  const { data: session } = useSession();
+  const sessionUser = session?.user;
+  const displayName = sessionUser ? sessionUser.name?.trim() || sessionUser.email || null : null;
+  const viewer: ShareViewerContext['viewer'] = {
+    isAuthenticated: Boolean(sessionUser?.id),
+    isOwner: Boolean(sessionUser?.id),
+    isAdmin: isAdminRole(sessionUser?.role),
+    canManageShare: Boolean(sessionUser?.id),
+    canCreateOwnerNote: Boolean(sessionUser?.id),
+    displayName,
+    avatar: sessionUser?.image ?? null,
+  };
 
   const title = useMemo(() => {
     if (!productName) {
@@ -109,20 +124,34 @@ export function PreviewViewerDialog({
           </div>
 
           <div className="flex flex-1 items-center justify-center overflow-auto bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px] p-4 md:p-8">
-            <div className={cn('relative shrink-0 overflow-hidden', deviceShellClasses[device])}>
-              {targetUrl ? (
+            {version?.shareToken && version?.assetUrl ? (
+              <PrototypeAnnotationStage
+                shareToken={version.shareToken}
+                shareUrl={version.entryUrl}
+                assetUrl={version.assetUrl}
+                productName={title}
+                version={version.version}
+                allowComments
+                viewer={viewer}
+                device={device}
+                onDeviceChange={(nextDevice) => setDevice(nextDevice)}
+                hideDeviceSwitcher
+                className="m-auto"
+              />
+            ) : targetUrl ? (
+              <div className={cn('relative shrink-0 overflow-hidden', deviceShellClasses[device])}>
                 <iframe
                   key={`${targetUrl}-${device}`}
                   src={targetUrl}
                   title={version ? `${title} ${version.version}` : title}
                   className="size-full bg-white"
                 />
-              ) : (
-                <div className="flex h-full items-center justify-center bg-card p-8 text-center text-sm text-muted-foreground">
-                  {t('missingEntry')}
-                </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="flex h-full items-center justify-center bg-card p-8 text-center text-sm text-muted-foreground">
+                {t('missingEntry')}
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>

@@ -441,5 +441,163 @@
         "summary": "Summary"
       }
     }
+  },
+  "sharePage": {
+    "metaTitle": "{product} {version} · Shared annotations",
+    "metaTitleFallback": "Shared prototype annotations",
+    "unavailableTitle": "This share link is unavailable",
+    "unavailableDescription": "The link may have expired, been turned off, or the version may be offline."
+  },
+  "annotations": {
+    "roles": {
+      "pm": "PM",
+      "dev": "Dev",
+      "design": "Design",
+      "qa": "QA",
+      "other": "Other"
+    },
+    "categories": {
+      "general": "General",
+      "ui": "UI",
+      "interaction": "Interaction",
+      "copy": "Copy",
+      "bug": "Bug",
+      "question": "Question",
+      "prd": "PRD",
+      "change": "Change"
+    },
+    "toolbar": {
+      "inspect": "Pick element",
+      "inspectActive": "Stop picking",
+      "shortcut": "Alt+Shift",
+      "hidePins": "Hide pins",
+      "showPins": "Show pins",
+      "drawer": "Annotations",
+      "desktop": "Desktop",
+      "tablet": "Tablet",
+      "mobile": "Mobile",
+      "refresh": "Refresh",
+      "copyShare": "Copy share link",
+      "owner": "Owner",
+      "readOnly": "Read-only",
+      "collapse": "Collapse toolbar",
+      "expand": "Expand toolbar",
+      "shareCopied": "Share link copied",
+      "copyFailed": "Copy failed. Please copy manually."
+    },
+    "composer": {
+      "title": "Add annotation",
+      "kindComment": "Comment",
+      "kindOwnerNote": "Owner note",
+      "ownerNoteHint": "Highlighted and editable only by the owner or an admin",
+      "category": "Category",
+      "bodyLabel": "Annotation",
+      "placeholder": "Describe an issue, suggestion, or product note… (Markdown supported)",
+      "submit": "Post annotation",
+      "submitting": "Posting…",
+      "cancel": "Cancel",
+      "hint": "Ctrl/⌘ + Enter to post · Esc to cancel",
+      "commentsDisabled": "This share is read-only. New annotations are disabled."
+    },
+    "guest": {
+      "name": "Nickname",
+      "namePlaceholder": "Enter a nickname (1–32 characters)",
+      "role": "Role",
+      "rolePlaceholder": "Select role (optional)",
+      "roleNone": "Not specified",
+      "nameRequired": "Please enter a nickname"
+    },
+    "overlay": {
+      "pinLabel": "View annotation #{number}"
+    },
+    "drawer": {
+      "title": "Annotations",
+      "subtitle": "{product} · {version}",
+      "count": "{count} total",
+      "close": "Close annotations",
+      "filterKind": "Kind",
+      "all": "All",
+      "ownerNote": "Owner note",
+      "comment": "Comment",
+      "filterStatus": "Status",
+      "open": "Open",
+      "resolved": "Resolved",
+      "filterScope": "Scope",
+      "currentPage": "Current page",
+      "allPages": "All pages",
+      "searchPlaceholder": "Search annotations or authors",
+      "empty": "No annotations yet",
+      "emptyFiltered": "No matching annotations",
+      "loading": "Loading…",
+      "loadError": "Failed to load annotations",
+      "retry": "Retry",
+      "locate": "Locate element",
+      "jumpPage": "Go to page",
+      "page": "Page",
+      "viewport": "Viewport",
+      "resolvedBanner": "Resolved by {name}",
+      "resolvedBannerGuest": "Resolved by {name} (guest)",
+      "ownerLocked": "Only the owner or an admin can modify owner notes",
+      "locationVisible": "Visible",
+      "locationHidden": "Hidden",
+      "locationOtherPage": "Other page",
+      "locationOrphaned": "Anchor missing",
+      "editPlaceholder": "Edit annotation…",
+      "actions": {
+        "resolve": "Resolve",
+        "reopen": "Reopen",
+        "toOwnerNote": "Mark as owner note",
+        "toComment": "Mark as comment",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "copyLink": "Copy annotation link",
+        "linkCopied": "Annotation link copied",
+        "copyFailed": "Copy failed. Please copy manually."
+      },
+      "delete": {
+        "title": "Delete this annotation?",
+        "description": "This cannot be undone. All replies will also be removed.",
+        "confirm": "Delete",
+        "cancel": "Cancel"
+      },
+      "replies": {
+        "title": "Replies ({count})",
+        "empty": "No replies yet",
+        "placeholder": "Reply to this annotation…",
+        "submit": "Post reply",
+        "submitting": "Posting…",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "deleteTitle": "Delete this reply?",
+        "deleteDescription": "This cannot be undone."
+      },
+      "author": {
+        "owner": "Owner",
+        "guest": "Guest"
+      }
+    },
+    "toast": {
+      "loadFailed": "Failed to load annotations",
+      "refreshed": "Annotations refreshed",
+      "refreshFailed": "Failed to refresh annotations",
+      "created": "Annotation created",
+      "createFailed": "Failed to create annotation",
+      "updated": "Annotation updated",
+      "updateFailed": "Failed to update annotation",
+      "resolveSuccess": "Marked as resolved",
+      "reopenSuccess": "Reopened",
+      "deleted": "Annotation deleted",
+      "deleteFailed": "Failed to delete annotation",
+      "replyCreated": "Reply posted",
+      "replyCreateFailed": "Failed to post reply",
+      "replyUpdated": "Reply updated",
+      "replyUpdateFailed": "Failed to update reply",
+      "replyDeleted": "Reply deleted",
+      "replyDeleteFailed": "Failed to delete reply"
+    }
   }
 }

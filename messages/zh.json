@@ -441,5 +441,163 @@
         "summary": "摘要"
       }
     }
+  },
+  "sharePage": {
+    "metaTitle": "{product} {version} · 批注分享",
+    "metaTitleFallback": "原型批注分享",
+    "unavailableTitle": "分享链接不可用",
+    "unavailableDescription": "链接可能已过期、已关闭，或对应版本已下线。"
+  },
+  "annotations": {
+    "roles": {
+      "pm": "产品",
+      "dev": "开发",
+      "design": "设计",
+      "qa": "测试",
+      "other": "其他"
+    },
+    "categories": {
+      "general": "通用",
+      "ui": "界面",
+      "interaction": "交互",
+      "copy": "文案",
+      "bug": "问题",
+      "question": "疑问",
+      "prd": "需求",
+      "change": "变更"
+    },
+    "toolbar": {
+      "inspect": "批注拾取",
+      "inspectActive": "退出拾取",
+      "shortcut": "Alt+Shift",
+      "hidePins": "隐藏标注点",
+      "showPins": "显示标注点",
+      "drawer": "标注",
+      "desktop": "桌面端",
+      "tablet": "平板端",
+      "mobile": "移动端",
+      "refresh": "刷新",
+      "copyShare": "复制分享链接",
+      "owner": "产品负责人",
+      "readOnly": "只读",
+      "collapse": "收起工具栏",
+      "expand": "展开工具栏",
+      "shareCopied": "分享链接已复制",
+      "copyFailed": "复制失败，请手动复制"
+    },
+    "composer": {
+      "title": "添加批注",
+      "kindComment": "普通批注",
+      "kindOwnerNote": "产品专属评注",
+      "ownerNoteHint": "高亮展示，仅所有者/管理员可修改",
+      "category": "分类",
+      "bodyLabel": "批注内容",
+      "placeholder": "描述问题、建议或产品说明…（支持 Markdown）",
+      "submit": "发布批注",
+      "submitting": "发布中…",
+      "cancel": "取消",
+      "hint": "Ctrl/⌘ + Enter 发布 · Esc 取消",
+      "commentsDisabled": "当前分享为只读，暂不支持添加批注。"
+    },
+    "guest": {
+      "name": "昵称",
+      "namePlaceholder": "请输入昵称（1–32 字符）",
+      "role": "身份",
+      "rolePlaceholder": "选择身份（可选）",
+      "roleNone": "不指定",
+      "nameRequired": "请输入昵称"
+    },
+    "overlay": {
+      "pinLabel": "查看批注 #{number}"
+    },
+    "drawer": {
+      "title": "批注",
+      "subtitle": "{product} · {version}",
+      "count": "共 {count} 条",
+      "close": "关闭标注面板",
+      "filterKind": "类型",
+      "all": "全部",
+      "ownerNote": "产品评注",
+      "comment": "普通批注",
+      "filterStatus": "状态",
+      "open": "未解决",
+      "resolved": "已解决",
+      "filterScope": "范围",
+      "currentPage": "当前页面",
+      "allPages": "全部页面",
+      "searchPlaceholder": "搜索批注内容或作者",
+      "empty": "暂无批注",
+      "emptyFiltered": "没有符合条件的批注",
+      "loading": "加载中…",
+      "loadError": "加载标注失败",
+      "retry": "重试",
+      "locate": "定位到元素",
+      "jumpPage": "跳转到该页面",
+      "page": "页面",
+      "viewport": "视口",
+      "resolvedBanner": "由 {name} 标记已解决",
+      "resolvedBannerGuest": "由 {name}（访客）标记已解决",
+      "ownerLocked": "仅所有者或管理员可修改产品评注",
+      "locationVisible": "可见",
+      "locationHidden": "当前隐藏",
+      "locationOtherPage": "其他页面",
+      "locationOrphaned": "锚点失效",
+      "editPlaceholder": "修改批注内容…",
+      "actions": {
+        "resolve": "标记已解决",
+        "reopen": "重新打开",
+        "toOwnerNote": "设为产品评注",
+        "toComment": "设为普通批注",
+        "edit": "编辑",
+        "save": "保存",
+        "cancel": "取消",
+        "delete": "删除",
+        "copyLink": "复制批注链接",
+        "linkCopied": "批注链接已复制",
+        "copyFailed": "复制失败，请手动复制"
+      },
+      "delete": {
+        "title": "删除这条批注？",
+        "description": "删除后不可恢复，所有回复也会一并删除。",
+        "confirm": "删除",
+        "cancel": "取消"
+      },
+      "replies": {
+        "title": "回复 ({count})",
+        "empty": "暂无回复",
+        "placeholder": "回复这条批注…",
+        "submit": "发送回复",
+        "submitting": "发送中…",
+        "edit": "编辑",
+        "save": "保存",
+        "cancel": "取消",
+        "delete": "删除",
+        "deleteTitle": "删除这条回复？",
+        "deleteDescription": "删除后不可恢复。"
+      },
+      "author": {
+        "owner": "所有者",
+        "guest": "访客"
+      }
+    },
+    "toast": {
+      "loadFailed": "加载标注失败",
+      "refreshed": "标注已刷新",
+      "refreshFailed": "刷新标注失败",
+      "created": "批注已创建",
+      "createFailed": "创建批注失败",
+      "updated": "批注已更新",
+      "updateFailed": "更新批注失败",
+      "resolveSuccess": "已标记为已解决",
+      "reopenSuccess": "已重新打开",
+      "deleted": "批注已删除",
+      "deleteFailed": "删除批注失败",
+      "replyCreated": "回复已发送",
+      "replyCreateFailed": "发送回复失败",
+      "replyUpdated": "回复已更新",
+      "replyUpdateFailed": "更新回复失败",
+      "replyDeleted": "回复已删除",
+      "replyDeleteFailed": "删除回复失败"
+    }
   }
 }
