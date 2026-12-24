@@ -43,6 +43,14 @@ describe('annotation UI source contracts', () => {
     expect(source).toContain('generateMetadata');
     expect(source).toContain('robots: { index: false, follow: false }');
     expect(source).toContain('PrototypeAnnotationStage');
+    expect(source).toContain("t('metaTitle', { product: context.productName, version: context.version })");
+  });
+
+  test('annotation stage handles already-loaded SSR iframes and extension-injected iframe attributes', () => {
+    const source = readProjectSource('components/annotations/prototype-annotation-stage.tsx');
+    expect(source).toContain("doc.readyState !== 'complete'");
+    expect(source).toContain("href !== 'about:blank'");
+    expect(source).toContain('suppressHydrationWarning');
   });
 
   test('markdown rendering avoids raw HTML and unsafe injection', () => {

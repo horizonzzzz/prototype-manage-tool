@@ -123,6 +123,20 @@ function readPagePathFromWindow(win: Window, shareToken: string) {
   }
 }
 
+function isIframeDocumentLoaded(iframe: HTMLIFrameElement | null): boolean {
+  if (!iframe) return false;
+  try {
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win || !doc.documentElement) return false;
+    if (doc.readyState !== 'complete') return false;
+    const href = win.location?.href ?? '';
+    return Boolean(href) && href !== 'about:blank';
+  } catch {
+    return false;
+  }
+}
+
 function isEditableTarget(target: EventTarget | null) {
   if (!target || typeof target !== 'object') return false;
   const element = target as { tagName?: unknown; isContentEditable?: unknown };
@@ -874,6 +888,18 @@ export function PrototypeAnnotationStage({
   }, [closeComposer, normalizedAssetUrl, shareToken]);
 
   useEffect(() => {
+    const iframe = iframeRef.current;
+    // 直链 SSR 页面中 iframe 可能在水合挂载 onLoad 前已完成加载，补做一次绑定。
+    if (isIframeDocumentLoaded(iframe) && !cleanupIframeRef.current) {
+      handleIframeLoad();
+    }
+    return () => {
+      cleanupIframeRef.current?.();
+      cleanupIframeRef.current = null;
+    };
+  }, [handleIframeLoad, iframeSrc, resolvedDevice]);
+
+  useEffect(() => {
     const onFocus = () => {
       if (document.visibilityState === 'visible') void fetchAnnotationsRef.current('silent');
     };
@@ -1171,6 +1197,7 @@ export function PrototypeAnnotationStage({
           className={cn('size-full border-0 bg-white', effectiveInspecting && 'cursor-crosshair')}
           onLoad={handleIframeLoad}
           onMouseLeave={clearHover}
+          suppressHydrationWarning
         />
 
         <AnnotationOverlay

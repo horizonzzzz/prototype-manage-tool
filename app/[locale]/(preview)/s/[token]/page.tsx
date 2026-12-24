@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Pick<SharePageProps, 'params'
 
   return {
     title: context
-      ? t('metaTitle', { productName: context.productName, version: context.version })
+      ? t('metaTitle', { product: context.productName, version: context.version })
       : t('metaTitleFallback'),
     robots: { index: false, follow: false },
   };
