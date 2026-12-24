@@ -57,6 +57,9 @@ Prisma CLI datasource resolution now also depends on `prisma.config.ts`, and run
 - [components](/D:/Work/prototype-manage-tool/components): admin and preview UI
 - [i18n](/D:/Work/prototype-manage-tool/i18n): next-intl routing, navigation, and request config
 - [messages](/D:/Work/prototype-manage-tool/messages): translation catalogs
+- [components/ui](/D:/Work/prototype-manage-tool/components/ui): shadcn/ui primitives bound to semantic theme tokens
+- [components/patterns](/D:/Work/prototype-manage-tool/components/patterns): standardized workspace page skeletons (`PageShell`, `PageHeader`, `FilterToolbar`, `SearchInput`, `DataTableCard`, `DataTableFrame`, `DataTableStatusRow`, `DataTableErrorState`, `DataTablePagination`)
+- [DESIGN.md](/D:/Work/prototype-manage-tool/DESIGN.md): single source of truth for visual tokens, Vercel/Geist hairline aesthetics, page layout templates, and UI Do's and Don'ts
 - [components/admin/hooks](/D:/Work/prototype-manage-tool/components/admin/hooks): admin-only data loading and build-log coordination hooks
 - [components/admin/panels](/D:/Work/prototype-manage-tool/components/admin/panels): admin list and version-management presentation blocks
 - [components/admin/dialogs](/D:/Work/prototype-manage-tool/components/admin/dialogs): admin modal and drawer surfaces
@@ -331,6 +334,7 @@ Practical guidance:
 Prefer these rules when editing:
 
 - Before making code changes, re-read this `AGENTS.md` and update it in the same branch when the implementation or workflow conventions here become stale.
+- Before adding or modifying any UI surface, read `DESIGN.md` and reuse `components/patterns/*` and semantic theme tokens from `app/globals.css`. Avoid hardcoded Tailwind palette classes (`bg-white`, `bg-slate-*`, `text-slate-*`, `bg-sky-*`) and arbitrary pixel radii (`rounded-[16px]`).
 - Keep code maintainable. If a file becomes too long, too dense, or starts mixing multiple responsibilities, split it into focused modules instead of continuing to grow a monolith.
 - After finishing code changes, do a final pass on this `AGENTS.md` and update it in the same branch if the implementation details, workflow conventions, or agent guidance changed.
 - Keep business rules in `lib/domain` or `lib/server`, not inside route handlers.
