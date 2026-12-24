@@ -67,6 +67,7 @@ describe('placeholder routes', () => {
     const mcpPageSource = readProjectSource('app/[locale]/(workspace)/mcp/page.tsx');
     const settingsPageSource = readProjectSource('app/[locale]/(workspace)/settings/page.tsx');
     const settingsComponentSource = readProjectSource('components/settings/mcp-keys-settings.tsx');
+    const dataTableCardSource = readProjectSource('components/patterns/data-table-card.tsx');
 
     expect(mcpPageSource).toContain('<McpKeysSettings');
     expect(mcpPageSource).toContain("t('title')");
@@ -78,7 +79,9 @@ describe('placeholder routes', () => {
     expect(settingsComponentSource).toContain("useTranslations('common')");
     expect(settingsComponentSource).toContain('title: string');
     expect(settingsComponentSource).toContain('description: string');
-    expect(settingsComponentSource).toContain('md:flex-row md:items-center md:justify-between');
+    expect(settingsComponentSource).toContain('<PageHeader');
+    expect(settingsComponentSource).toContain('<DataTableCard');
+    expect(dataTableCardSource).toContain('md:flex-row md:items-center md:justify-between');
     expect(settingsComponentSource).not.toContain('rounded-xl border p-6 bg-card');
     expect(settingsComponentSource).not.toContain('mcpTitle');
     expect(settingsComponentSource).not.toContain('mcpDescription');
