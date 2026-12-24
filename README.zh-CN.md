@@ -120,25 +120,21 @@ Prototype Manage Tool 适合需要在内部快速发布前端原型、但不想�
 - `IMAGE_TAG`：生产环境固定到某个发布标签 `vX.Y.Z`
 - `APP_URL`：应用对外访问地址
 - `AUTH_SECRET`：一个足够长的随机密钥
+- `AUTH_TRUST_HOST`：默认 `true`（适用于 HTTP/IP 与反向代理访问）；设为 `false` 可显式关闭
 - `MCP_TOKEN_ENCRYPTION_KEY`：如果希望 MCP token 使用稳定密钥加密则应配置
+- `SEED_DEMO_ON_START`：默认 `false`；设为 `true` 会在启动时写入演示账号（`demo@example.com` / `Demo123456`）和演示原型，初始化完成后建议改回 `false`
 
-3. 初始化数据库。
-
-   ```bash
-   docker compose --env-file .env.docker --profile init run --rm db-init
-   ```
-
-4. 如有需要，写入演示数据。
-
-   ```bash
-   docker compose --env-file .env.docker --profile seed run --rm seed-demo
-   ```
-
-5. 启动应用。
+3. 启动应用（容器启动脚本会自动创建数据目录并执行 `pnpm db:push` 同步数据库结构）。
 
    ```bash
    docker compose --env-file .env.docker pull
    docker compose --env-file .env.docker up -d
+   ```
+
+4. 如不想修改 `SEED_DEMO_ON_START`，也可在应用启动后按需执行一次演示数据写入：
+
+   ```bash
+   docker compose --env-file .env.docker exec app pnpm db:seed
    ```
 
 > [!IMPORTANT]

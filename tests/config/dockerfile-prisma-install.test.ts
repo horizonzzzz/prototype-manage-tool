@@ -109,7 +109,7 @@ describe('Dockerfile Prisma install flow', () => {
       .map((line) => line.trim())
       .filter(Boolean);
 
-    expect(readRepoFile('app/[locale]/(preview)/preview/page.tsx')).toContain('getManifest');
+    expect(readRepoFile('app/[locale]/(workspace)/preview/page.tsx')).toContain('getManifest');
     expect(readRepoFile('lib/server/manifest-service.ts')).toContain('prisma.product.findMany');
 
     const dbPushIndex = builderStageLines.findIndex((line) => line.startsWith('RUN ') && line.includes('pnpm db:push'));

@@ -39,11 +39,36 @@ describe('Docker deployment contract', () => {
     expect(runnerStage).toContain("sed -i 's/\\r$//' /entrypoint.sh");
   });
 
-  test('runner image preinstalls the pinned pnpm version for offline db-init commands', () => {
+  test('runner image preinstalls the pinned pnpm version for entrypoint db commands', () => {
     const dockerfile = readProjectSource('Dockerfile');
     const runnerStage = getStageBlock(dockerfile, 'runner');
 
     expect(readProjectSource('package.json')).toContain('"packageManager": "pnpm@10.33.0"');
     expect(runnerStage).toContain('corepack prepare pnpm@10.33.0 --activate');
+  });
+
+  test('entrypoint initializes the schema automatically and gates demo seeding behind an opt-in env flag', () => {
+    const entrypoint = readProjectSource('docker/entrypoint.sh');
+
+    expect(entrypoint).toContain('pnpm db:push');
+    expect(entrypoint).toContain('SEED_DEMO_ON_START');
+    expect(entrypoint).toContain('pnpm db:seed');
+    expect(entrypoint.indexOf('pnpm db:push')).toBeLessThan(entrypoint.indexOf('pnpm db:seed'));
+    expect(entrypoint.indexOf('pnpm db:seed')).toBeLessThan(entrypoint.indexOf('exec "$@"'));
+  });
+
+  test('compose keeps only the app service and passes required runtime environment variables', () => {
+    const compose = readProjectSource('compose.yml');
+    const envExample = readProjectSource('.env.docker.example');
+    const appBlock = compose.match(/^\s{2}app:\s*([\s\S]*?)(?=^\s{2}[a-z-]+:|(?![\s\S]))/im)?.[1] ?? '';
+
+    expect(compose).not.toMatch(/^\s{2}db-init:/m);
+    expect(compose).not.toMatch(/^\s{2}seed-demo:/m);
+    expect(appBlock).toContain('AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}');
+    expect(appBlock).toContain('APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-3000}}');
+    expect(appBlock).toContain('SEED_DEMO_ON_START: ${SEED_DEMO_ON_START:-false}');
+    expect(envExample).toMatch(/^AUTH_TRUST_HOST=true$/m);
+    expect(envExample).toMatch(/^APP_URL=http:\/\/localhost:3000$/m);
+    expect(envExample).toMatch(/^SEED_DEMO_ON_START=false$/m);
   });
 });

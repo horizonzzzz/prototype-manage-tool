@@ -120,25 +120,21 @@ Under the hood, the app stores:
 - `IMAGE_TAG` to a released `vX.Y.Z` tag for production
 - `APP_URL` to the public app URL
 - `AUTH_SECRET` to a long random secret
+- `AUTH_TRUST_HOST` (defaults to `true` for HTTP/IP and reverse-proxy deployments; set `false` to disable)
 - `MCP_TOKEN_ENCRYPTION_KEY` if you want stable MCP token encryption
+- `SEED_DEMO_ON_START` (defaults to `false`; set `true` to seed the demo account `demo@example.com` / `Demo123456` and demo prototypes on boot, then switch back to `false`)
 
-3. Initialize the database.
-
-   ```bash
-   docker compose --env-file .env.docker --profile init run --rm db-init
-   ```
-
-4. Optionally seed demo data.
-
-   ```bash
-   docker compose --env-file .env.docker --profile seed run --rm seed-demo
-   ```
-
-5. Start the application.
+3. Start the application (the container entrypoint automatically creates data directories and runs `pnpm db:push`).
 
    ```bash
    docker compose --env-file .env.docker pull
    docker compose --env-file .env.docker up -d
+   ```
+
+4. Alternatively, seed demo data once on demand after the container is running:
+
+   ```bash
+   docker compose --env-file .env.docker exec app pnpm db:seed
    ```
 
 > [!IMPORTANT]

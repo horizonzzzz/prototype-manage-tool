@@ -25,6 +25,8 @@ describe('placeholder routes', () => {
     expect(settingsPageSource).toContain('getTranslations');
     expect(settingsPageSource).not.toContain('McpKeysSettings');
     expect(settingsPageSource).toContain('ProfileSettings');
+    expect(settingsPageSource).toContain('USER_SETTINGS_ERROR_CODES.userNotFound');
+    expect(settingsPageSource).toContain("buildLocalizedHref(locale, '/login')");
   });
 
   test('auth pages use real auth actions instead of placeholder workspace redirects', () => {

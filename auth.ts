@@ -5,11 +5,13 @@ import { PrismaAdapter } from '@auth/prisma-adapter';
 import { appConfig } from '@/lib/config';
 import { prisma } from '@/lib/prisma';
 import { normalizeUserRole } from '@/lib/domain/roles';
+import { resolveTrustHost, syncJwtTokenWithUser } from '@/lib/server/auth-config';
 import { authenticateUser, loginSchema } from '@/lib/server/auth-service';
 
 export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
   adapter: PrismaAdapter(prisma as never),
   secret: appConfig.authSecret,
+  trustHost: resolveTrustHost(),
   session: { strategy: 'jwt' },
   providers: [
     Credentials({
@@ -39,29 +41,29 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user }) {
       if (user) {
         token.sub = user.id;
         token.name = user.name;
         token.email = user.email;
         token.picture = user.image;
         token.role = normalizeUserRole(user.role);
+        return token;
       }
 
-      if (trigger === 'update' && session?.user) {
-        if (typeof session.user.name === 'string') {
-          token.name = session.user.name;
-        }
-
-        if (typeof session.user.email === 'string') {
-          token.email = session.user.email;
-        }
-
-        token.picture = typeof session.user.image === 'string' ? session.user.image : null;
-      }
-
-      token.role = normalizeUserRole(typeof token.role === 'string' ? token.role : undefined);
-      return token;
+      // 含 trigger === 'update' 在内的所有后续校验都以数据库记录为准，防止失效会话被写回或沿用旧角色。
+      return syncJwtTokenWithUser(token, (userId) =>
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            role: true,
+          },
+        }),
+      );
     },
     session({ session, token }) {
       if (session.user) {

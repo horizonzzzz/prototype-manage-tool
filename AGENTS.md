@@ -188,7 +188,7 @@ The legacy `/prototypes/<ownerId>/<productKey>/<version>/...` direct route has b
 
 Relevant files:
 
-- [app/[locale]/(preview)/preview/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(preview)/preview/page.tsx)
+- [app/[locale]/(workspace)/preview/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(workspace)/preview/page.tsx)
 - [app/[locale]/(preview)/s/[token]/page.tsx](/D:/Work/prototype-manage-tool/app/[locale]/(preview)/s/[token]/page.tsx)
 - [app/p/[token]/[...slug]/route.ts](/D:/Work/prototype-manage-tool/app/p/[token]/[...slug]/route.ts)
 - [components/preview/preview-product-list.tsx](/D:/Work/prototype-manage-tool/components/preview/preview-product-list.tsx)
