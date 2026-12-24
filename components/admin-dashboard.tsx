@@ -18,7 +18,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useRouter } from '@/i18n/navigation';
 import type { ApiResponse, BuildJobItem, BuildJobStepKey, ProductVersionItem } from '@/lib/types';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import {
   getBuildJobTerminalSessionKey,
   getBuildJobLogStep,
@@ -29,13 +29,13 @@ import {
 
 const ITEMS_PER_PAGE = 10;
 
-function triggerVersionDownload(versionId: number): void {
+function triggerVersionDownload(versionId: number, scopeUserId?: string): void {
   if (typeof document === 'undefined') {
     return;
   }
 
   const link = document.createElement('a');
-  link.href = `/api/versions/${versionId}/download`;
+  link.href = withScopeUserId(`/api/versions/${versionId}/download`, scopeUserId);
   link.rel = 'noopener';
   link.style.display = 'none';
   document.body.append(link);
@@ -43,12 +43,18 @@ function triggerVersionDownload(versionId: number): void {
   link.remove();
 }
 
-export function AdminDashboard({ productKey }: { productKey: string }) {
+interface AdminDashboardProps {
+  productKey: string;
+  scopeUserId?: string;
+  backHref?: string;
+}
+
+export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashboardProps) {
   const t = useTranslations('admin.dashboard');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
   const { activeJob, activeJobId, activateJob, jobs, loadError, loading, productDetail, productMissing, refreshCurrent } =
-    useProductDetailState(productKey, t('errors.loadFailed'));
+    useProductDetailState(productKey, t('errors.loadFailed'), scopeUserId);
   const [selectedLogStepKey, setSelectedLogStepKey] = useState<BuildJobStepKey | null>(null);
   const [versionPage, setVersionPage] = useState(1);
   const [uploading, setUploading] = useState(false);
@@ -153,8 +159,8 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
     }
   }, [historyActiveJob, historyDrawerOpen, historyStepKey]);
 
-  const activeJobLog = useActiveBuildJobLog(activeJobId, activeJob, selectedLogStepKey);
-  const historyJobLog = useHistoryBuildJobLog(historyDrawerOpen, historyActiveJob, historySelectedStep);
+  const activeJobLog = useActiveBuildJobLog(activeJobId, activeJob, selectedLogStepKey, scopeUserId);
+  const historyJobLog = useHistoryBuildJobLog(historyDrawerOpen, historyActiveJob, historySelectedStep, scopeUserId);
 
   async function requestAction(url: string, successText: string): Promise<void> {
     await fetchJson(url, { method: url.includes('/default') || url.includes('/offline') ? 'PATCH' : 'DELETE' });
@@ -197,10 +203,13 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
       formData.set('title', values.title ?? '');
       formData.set('remark', values.remark ?? '');
       formData.set('file', selectedUploadFile);
+      if (scopeUserId) {
+        formData.set('asUserId', scopeUserId);
+      }
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/api/versions/upload');
+        xhr.open('POST', withScopeUserId('/api/versions/upload', scopeUserId));
         xhr.onload = async () => {
           const payload = JSON.parse(xhr.responseText) as ApiResponse<BuildJobItem>;
           if (xhr.status >= 400 || !payload.success || !payload.data) {
@@ -251,7 +260,7 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
         <h2 className="text-2xl font-bold">{t('missingTitle')}</h2>
-        <Button type="button" variant="link" onClick={() => router.push('/admin')}>
+        <Button type="button" variant="link" onClick={() => router.push(backHref ?? '/admin')}>
           {t('backToList')}
         </Button>
       </div>
@@ -262,7 +271,7 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
     <>
       <div className="space-y-6">
         <div className="flex items-center gap-4">
-          <Button type="button" variant="ghost" size="icon" onClick={() => router.push('/admin')}>
+          <Button type="button" variant="ghost" size="icon" onClick={() => router.push(backHref ?? '/admin')}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
@@ -297,12 +306,12 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
           totalVersions={filteredVersions.length}
           versions={paginatedVersions}
           onDelete={setVersionToDelete}
-          onDownload={(item) => triggerVersionDownload(item.id)}
+          onDownload={(item) => triggerVersionDownload(item.id, scopeUserId)}
           onHistory={openBuildHistory}
           onNextPage={() => setVersionPage((current) => Math.min(totalVersionPages, current + 1))}
-          onOffline={(item) => void requestAction(`/api/versions/${item.id}/offline`, t('offlineSuccess'))}
+          onOffline={(item) => void requestAction(withScopeUserId(`/api/versions/${item.id}/offline`, scopeUserId), t('offlineSuccess'))}
           onPreviousPage={() => setVersionPage((current) => Math.max(1, current - 1))}
-          onSetDefault={(item) => void requestAction(`/api/versions/${item.id}/default`, t('defaultUpdated'))}
+          onSetDefault={(item) => void requestAction(withScopeUserId(`/api/versions/${item.id}/default`, scopeUserId), t('defaultUpdated'))}
           onUploadVersion={() => setUploadDialogOpen(true)}
         />
       </div>
@@ -385,7 +394,7 @@ export function AdminDashboard({ productKey }: { productKey: string }) {
 
           try {
             setConfirmingAction('version');
-            await requestAction(`/api/versions/${versionToDelete.id}`, t('deleteSuccess'));
+            await requestAction(withScopeUserId(`/api/versions/${versionToDelete.id}`, scopeUserId), t('deleteSuccess'));
             setVersionToDelete(null);
           } catch (error) {
             toast.error(t('errors.deleteFailed'));

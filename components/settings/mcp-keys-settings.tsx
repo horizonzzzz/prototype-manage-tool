@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { McpApiKeyItem } from '@/lib/types';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import { copyText } from '@/lib/ui/preview-link';
 
 type AvailableProduct = {
@@ -31,6 +31,7 @@ type McpKeysSettingsProps = {
   initialKeys: McpApiKeyItem[];
   availableProducts: AvailableProduct[];
   mcpEndpointUrl: string;
+  scopeUserId?: string;
 };
 
 const EXPIRATION_OPTIONS = ['7d', '30d', '90d', '1y', 'permanent'] as const;
@@ -213,7 +214,14 @@ function buildHelpMarkdown(t: ReturnType<typeof useTranslations<'mcp'>>, mcpEndp
   ].join('\n');
 }
 
-export function McpKeysSettings({ title, description, initialKeys, availableProducts, mcpEndpointUrl }: McpKeysSettingsProps) {
+export function McpKeysSettings({
+  title,
+  description,
+  initialKeys,
+  availableProducts,
+  mcpEndpointUrl,
+  scopeUserId,
+}: McpKeysSettingsProps) {
   const t = useTranslations('mcp');
   const tCommon = useTranslations('common');
   const [keys, setKeys] = useState(initialKeys);
@@ -273,7 +281,7 @@ export function McpKeysSettings({ title, description, initialKeys, availableProd
 
     try {
       setSubmitting(true);
-      const created = await fetchJson<McpApiKeyItem>('/api/mcp/keys', {
+      const created = await fetchJson<McpApiKeyItem>(withScopeUserId('/api/mcp/keys', scopeUserId), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -302,7 +310,7 @@ export function McpKeysSettings({ title, description, initialKeys, availableProd
 
     try {
       setDeleting(true);
-      await fetchJson<null>(`/api/mcp/keys/${deleteTarget.id}`, {
+      await fetchJson<null>(withScopeUserId(`/api/mcp/keys/${deleteTarget.id}`, scopeUserId), {
         method: 'DELETE',
       });
       setKeys((current) => current.filter((item) => item.id !== deleteTarget.id));

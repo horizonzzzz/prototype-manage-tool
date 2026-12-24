@@ -6,6 +6,7 @@ import type {
   BuildJobLogStreamStep,
   BuildJobStepItem,
 } from '@/lib/types';
+import { withScopeUserId } from '@/lib/ui/api-client';
 
 export type BuildJobLogUpdateMode = 'once' | 'poll' | 'stream';
 
@@ -43,8 +44,8 @@ export function shouldStreamBuildJobLog(job: BuildJobItem | null | undefined, st
   return job.steps.some((item) => item.key === step && item.status === 'running');
 }
 
-export function buildBuildJobLogStreamUrl(jobId: number, step: BuildJobLogStreamStep) {
-  return `/api/build-jobs/${jobId}/logs/stream?step=${step}`;
+export function buildBuildJobLogStreamUrl(jobId: number, step: BuildJobLogStreamStep, scopeUserId?: string) {
+  return withScopeUserId(`/api/build-jobs/${jobId}/logs/stream?step=${step}`, scopeUserId);
 }
 
 export function resolveBuildJobLogRequest(

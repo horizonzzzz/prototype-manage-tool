@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { BuildJobItem, ProductDetail } from '@/lib/types';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import { resolveProductDetailLoadFailure } from '@/lib/ui/product-detail-load-state';
 import { selectActiveBuildJob } from '@/lib/ui/product-detail-view';
 
@@ -20,7 +20,11 @@ type UseProductDetailStateResult = {
   refreshCurrent: () => Promise<void>;
 };
 
-export function useProductDetailState(productKey: string, loadErrorFallback = 'Failed to load product detail'): UseProductDetailStateResult {
+export function useProductDetailState(
+  productKey: string,
+  loadErrorFallback = 'Failed to load product detail',
+  scopeUserId?: string,
+): UseProductDetailStateResult {
   const [productDetail, setProductDetail] = useState<ProductDetail | null>(null);
   const [jobs, setJobs] = useState<BuildJobItem[]>([]);
   const [activeJobId, setActiveJobId] = useState<number>();
@@ -67,8 +71,10 @@ export function useProductDetailState(productKey: string, loadErrorFallback = 'F
     setLoadError(null);
 
     try {
-      const detail = await fetchJson<ProductDetail>(`/api/products/${targetProductKey}`);
-      const buildJobs = await fetchJson<BuildJobItem[]>(`/api/products/${targetProductKey}/build-jobs`);
+      const detail = await fetchJson<ProductDetail>(withScopeUserId(`/api/products/${targetProductKey}`, scopeUserId));
+      const buildJobs = await fetchJson<BuildJobItem[]>(
+        withScopeUserId(`/api/products/${targetProductKey}/build-jobs`, scopeUserId),
+      );
 
       setProductDetail(detail);
       syncJobs(buildJobs);
@@ -108,7 +114,7 @@ export function useProductDetailState(productKey: string, loadErrorFallback = 'F
         toast.error(failure.message);
       }
     });
-  }, [loadErrorFallback, productKey]);
+  }, [loadErrorFallback, productKey, scopeUserId]);
 
   useEffect(() => {
     if (!activeJobId) {
@@ -118,7 +124,7 @@ export function useProductDetailState(productKey: string, loadErrorFallback = 'F
     let cancelled = false;
     const timer = window.setInterval(async () => {
       try {
-        const job = await fetchJson<BuildJobItem>(`/api/build-jobs/${activeJobId}`);
+        const job = await fetchJson<BuildJobItem>(withScopeUserId(`/api/build-jobs/${activeJobId}`, scopeUserId));
         if (cancelled) {
           return;
         }
@@ -141,7 +147,7 @@ export function useProductDetailState(productKey: string, loadErrorFallback = 'F
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [activeJobId, productKey]);
+  }, [activeJobId, productKey, scopeUserId]);
 
   return {
     activeJob,

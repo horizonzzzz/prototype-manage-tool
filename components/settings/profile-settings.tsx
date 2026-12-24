@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +19,8 @@ type UserSettingsProfile = {
   name: string;
   email: string;
   image: string | null;
+  role?: 'user' | 'admin';
+  passwordManagedByEnv?: boolean;
 };
 
 type ProfileSettingsProps = {
@@ -173,40 +176,49 @@ export function ProfileSettings({ title, description, initialProfile }: ProfileS
             <h3 className="text-lg font-medium">{t('securityTitle')}</h3>
             <p className="text-sm text-muted-foreground">{t('securityDescription')}</p>
           </div>
-          <div className="grid gap-4 md:max-w-xl">
-            <div className="grid gap-2">
-              <Label htmlFor="settings-current-password">{t('currentPasswordLabel')}</Label>
-              <Input
-                id="settings-current-password"
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="settings-new-password">{t('newPasswordLabel')}</Label>
-              <Input
-                id="settings-new-password"
-                type="password"
-                value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="settings-confirm-password">{t('confirmPasswordLabel')}</Label>
-              <Input
-                id="settings-confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-              />
-            </div>
-          </div>
-          <div>
-            <Button type="button" onClick={() => void submitPassword()} disabled={passwordPending}>
-              {passwordPending ? t('passwordSaving') : t('passwordSave')}
-            </Button>
-          </div>
+          {profile.passwordManagedByEnv ? (
+            <Alert>
+              <AlertTitle>{t('passwordManagedByEnvTitle')}</AlertTitle>
+              <AlertDescription>{t('passwordManagedByEnvDescription')}</AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              <div className="grid gap-4 md:max-w-xl">
+                <div className="grid gap-2">
+                  <Label htmlFor="settings-current-password">{t('currentPasswordLabel')}</Label>
+                  <Input
+                    id="settings-current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="settings-new-password">{t('newPasswordLabel')}</Label>
+                  <Input
+                    id="settings-new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="settings-confirm-password">{t('confirmPasswordLabel')}</Label>
+                  <Input
+                    id="settings-confirm-password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <Button type="button" onClick={() => void submitPassword()} disabled={passwordPending}>
+                  {passwordPending ? t('passwordSaving') : t('passwordSave')}
+                </Button>
+              </div>
+            </>
+          )}
         </section>
 
         <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">

@@ -11,7 +11,7 @@ import { ProductCreateDialog } from '@/components/admin/dialogs/product-create-d
 import { createProductSchema, type CreateProductFormValues } from '@/components/admin/forms/form-schemas';
 import { AdminProductList } from '@/components/admin/panels/admin-product-list';
 import { useRouter } from '@/i18n/navigation';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import { buildAdminHref } from '@/lib/ui/navigation';
 import { filterProductsBySearch, paginateProducts } from '@/lib/ui/admin-product-list-view';
 import type { ProductListItem } from '@/lib/types';
@@ -20,9 +20,11 @@ const PAGE_SIZE = 10;
 
 interface AdminProductListPageProps {
   initialProducts: ProductListItem[];
+  scopeUserId?: string;
+  detailHrefBuilder?: (productKey: string) => string;
 }
 
-export function AdminProductListPage({ initialProducts }: AdminProductListPageProps) {
+export function AdminProductListPage({ initialProducts, scopeUserId, detailHrefBuilder }: AdminProductListPageProps) {
   const t = useTranslations('admin.productListPage');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
@@ -62,7 +64,7 @@ export function AdminProductListPage({ initialProducts }: AdminProductListPagePr
 
   const createProduct = form.handleSubmit(async (values) => {
     try {
-      const created = await fetchJson<ProductListItem>('/api/products', {
+      const created = await fetchJson<ProductListItem>(withScopeUserId('/api/products', scopeUserId), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
@@ -71,7 +73,7 @@ export function AdminProductListPage({ initialProducts }: AdminProductListPagePr
       setCreateOpen(false);
       form.reset();
       toast.success(t('createSuccess'));
-      router.push(buildAdminHref(created.key));
+      router.push(detailHrefBuilder ? detailHrefBuilder(created.key) : buildAdminHref(created.key));
     } catch (error) {
       toast.error(t('createError'));
     }
@@ -84,7 +86,7 @@ export function AdminProductListPage({ initialProducts }: AdminProductListPagePr
 
     try {
       setDeleting(true);
-      await fetchJson(`/api/products/${productToDelete.key}`, { method: 'DELETE' });
+      await fetchJson(withScopeUserId(`/api/products/${productToDelete.key}`, scopeUserId), { method: 'DELETE' });
       setProducts((current) => current.filter((item) => item.key !== productToDelete.key));
       toast.success(t('deleteSuccess'));
       setProductToDelete(null);
@@ -107,7 +109,7 @@ export function AdminProductListPage({ initialProducts }: AdminProductListPagePr
         totalCount={paginatedProducts.totalItems}
         onPageChange={setCurrentPage}
         onCreateProduct={() => setCreateOpen(true)}
-        onOpenDetail={(productKey) => router.push(buildAdminHref(productKey))}
+        onOpenDetail={(productKey) => router.push(detailHrefBuilder ? detailHrefBuilder(productKey) : buildAdminHref(productKey))}
         onDeleteProduct={setProductToDelete}
       />
 

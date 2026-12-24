@@ -15,7 +15,8 @@
       "admin": "Prototypes",
       "preview": "Previews",
       "mcp": "MCP",
-      "settings": "Settings"
+      "settings": "Settings",
+      "system": "System"
     }
   },
   "userNav": {
@@ -80,10 +81,13 @@
       "userNotFound": "The current user could not be found",
       "currentPasswordIncorrect": "Current password is incorrect",
       "passwordTooShort": "New password must be at least 8 characters",
-      "passwordConfirmationMismatch": "New password confirmation does not match"
+      "passwordConfirmationMismatch": "New password confirmation does not match",
+      "passwordManagedByEnv": "This admin account password is managed by environment variables and cannot be changed here"
     },
     "languageTitle": "Language",
-    "languageDescription": "Select your preferred language for the interface."
+    "languageDescription": "Select your preferred language for the interface.",
+    "passwordManagedByEnvTitle": "Password managed by environment",
+    "passwordManagedByEnvDescription": "This admin account password is managed exclusively through environment variables (ADMIN_PASSWORD_HASH or ADMIN_PASSWORD). Update the env value and restart the server to change it."
   },
   "mcp": {
     "title": "MCP API Keys",
@@ -337,6 +341,104 @@
         "refreshFailed": "Failed to refresh product details",
         "deleteFailed": "Failed to delete version",
         "loadFailed": "Failed to load product details"
+      }
+    }
+  },
+  "system": {
+    "backToUsers": "Back to users",
+    "backToUser": "Back to user",
+    "role": {
+      "admin": "Admin",
+      "user": "User"
+    },
+    "envManagedBadge": "Managed by env",
+    "usersPage": {
+      "title": "System",
+      "description": "Manage all registered users, password resets, MCP keys, and user prototypes.",
+      "auditLogsButton": "Audit logs",
+      "searchPlaceholder": "Search email or name",
+      "empty": "No users",
+      "emptySearch": "No matching users",
+      "loading": "Loading users...",
+      "loadFailed": "Failed to load users",
+      "retry": "Retry",
+      "manage": "Manage",
+      "total": "{count} users",
+      "previous": "Previous",
+      "next": "Next",
+      "columns": {
+        "user": "User",
+        "role": "Role",
+        "products": "Products",
+        "publishedVersions": "Published versions",
+        "mcpKeys": "MCP Keys",
+        "createdAt": "Created at",
+        "actions": "Actions"
+      }
+    },
+    "userDetail": {
+      "title": "User management",
+      "description": "Manage the profile, password, MCP keys, and prototypes for {email}.",
+      "missingTitle": "User not found",
+      "stats": {
+        "products": "Products",
+        "publishedVersions": "Published versions",
+        "mcpKeys": "MCP Keys",
+        "createdAt": "Created at"
+      },
+      "tabs": {
+        "profile": "Profile & security",
+        "mcp": "MCP Keys",
+        "products": "Prototypes"
+      },
+      "profile": {
+        "title": "Profile",
+        "description": "Update this user's display name and avatar. Email and role are read-only on this page.",
+        "avatarLabel": "Avatar",
+        "avatarHint": "Supports PNG, JPG, WEBP, and GIF up to 2MB.",
+        "displayNameLabel": "Display name",
+        "emailLabel": "Email",
+        "roleLabel": "Role",
+        "save": "Save profile",
+        "saving": "Saving...",
+        "saved": "User profile updated",
+        "saveError": "Failed to update user profile"
+      },
+      "password": {
+        "title": "Reset password",
+        "description": "Admins can set a new password directly without entering the current password.",
+        "newPasswordLabel": "New password",
+        "confirmPasswordLabel": "Confirm new password",
+        "save": "Reset password",
+        "saving": "Resetting...",
+        "saved": "Password reset",
+        "saveError": "Failed to reset password",
+        "hint": "The reset takes effect the next time the user signs in."
+      },
+      "mcp": {
+        "title": "User MCP Keys",
+        "description": "Manage MCP tokens owned by {email}. Only this user's products can be authorized."
+      }
+    },
+    "auditLogs": {
+      "title": "Admin audit logs",
+      "description": "Tracks admin changes to other user accounts, MCP keys, and prototypes.",
+      "filterActionPlaceholder": "Filter by action (e.g. user.password.reset)",
+      "filterTargetUserPlaceholder": "Filter by target user ID",
+      "applyFilters": "Filter",
+      "resetFilters": "Reset",
+      "loading": "Loading audit logs...",
+      "loadFailed": "Failed to load audit logs",
+      "empty": "No audit logs",
+      "total": "{count} records",
+      "previous": "Previous",
+      "next": "Next",
+      "columns": {
+        "time": "Time",
+        "actor": "Actor",
+        "action": "Action",
+        "target": "Target",
+        "summary": "Summary"
       }
     }
   }

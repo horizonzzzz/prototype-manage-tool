@@ -15,7 +15,8 @@
       "admin": "原型管理",
       "preview": "原型预览",
       "mcp": "MCP",
-      "settings": "设置"
+      "settings": "设置",
+      "system": "系统管理"
     }
   },
   "userNav": {
@@ -80,10 +81,13 @@
       "userNotFound": "未找到当前用户",
       "currentPasswordIncorrect": "当前密码不正确",
       "passwordTooShort": "新密码至少需要 8 位",
-      "passwordConfirmationMismatch": "两次输入的新密码不一致"
+      "passwordConfirmationMismatch": "两次输入的新密码不一致",
+      "passwordManagedByEnv": "该管理员账号的密码由环境变量托管，无法在页面修改"
     },
     "languageTitle": "语言",
-    "languageDescription": "选择您喜欢的界面语言。"
+    "languageDescription": "选择您喜欢的界面语言。",
+    "passwordManagedByEnvTitle": "密码由环境变量托管",
+    "passwordManagedByEnvDescription": "当前管理员账号的密码仅允许通过环境变量（ADMIN_PASSWORD_HASH 或 ADMIN_PASSWORD）修改，更新后重启服务生效。"
   },
   "mcp": {
     "title": "MCP API Keys",
@@ -337,6 +341,104 @@
         "refreshFailed": "刷新产品详情失败",
         "deleteFailed": "版本删除失败",
         "loadFailed": "加载产品详情失败"
+      }
+    }
+  },
+  "system": {
+    "backToUsers": "返回用户列表",
+    "backToUser": "返回用户详情",
+    "role": {
+      "admin": "管理员",
+      "user": "普通用户"
+    },
+    "envManagedBadge": "环境变量托管",
+    "usersPage": {
+      "title": "系统管理",
+      "description": "管理所有注册用户、密码重置、MCP Key 与用户原型。",
+      "auditLogsButton": "操作审计日志",
+      "searchPlaceholder": "搜索邮箱或名称",
+      "empty": "暂无用户",
+      "emptySearch": "未找到匹配的用户",
+      "loading": "正在加载用户列表...",
+      "loadFailed": "加载用户列表失败",
+      "retry": "重试",
+      "manage": "管理",
+      "total": "共 {count} 个用户",
+      "previous": "上一页",
+      "next": "下一页",
+      "columns": {
+        "user": "用户",
+        "role": "角色",
+        "products": "产品数",
+        "publishedVersions": "已发布版本",
+        "mcpKeys": "MCP Keys",
+        "createdAt": "注册时间",
+        "actions": "操作"
+      }
+    },
+    "userDetail": {
+      "title": "用户管理",
+      "description": "管理 {email} 的资料、密码、MCP Key 和原型版本。",
+      "missingTitle": "用户不存在",
+      "stats": {
+        "products": "产品数",
+        "publishedVersions": "已发布版本",
+        "mcpKeys": "MCP Keys",
+        "createdAt": "注册时间"
+      },
+      "tabs": {
+        "profile": "基本资料与安全",
+        "mcp": "MCP Keys",
+        "products": "原型管理"
+      },
+      "profile": {
+        "title": "基本资料",
+        "description": "修改该用户的显示名称和头像，邮箱与角色在此页只读展示。",
+        "avatarLabel": "头像",
+        "avatarHint": "支持 PNG、JPG、WEBP、GIF，默认上限 2MB。",
+        "displayNameLabel": "显示名称",
+        "emailLabel": "邮箱",
+        "roleLabel": "角色",
+        "save": "保存资料",
+        "saving": "保存中...",
+        "saved": "用户资料已更新",
+        "saveError": "更新用户资料失败"
+      },
+      "password": {
+        "title": "重置密码",
+        "description": "管理员可直接设置新密码，无需输入原密码。",
+        "newPasswordLabel": "新密码",
+        "confirmPasswordLabel": "确认新密码",
+        "save": "重置密码",
+        "saving": "重置中...",
+        "saved": "密码已重置",
+        "saveError": "密码重置失败",
+        "hint": "重置后将在用户下次登录时生效。"
+      },
+      "mcp": {
+        "title": "用户 MCP Keys",
+        "description": "管理 {email} 名下的 MCP token，仅可授权该用户的产品。"
+      }
+    },
+    "auditLogs": {
+      "title": "管理员操作审计日志",
+      "description": "记录管理员对其他用户账号、MCP Key 及原型的变更操作。",
+      "filterActionPlaceholder": "按动作筛选（如 user.password.reset）",
+      "filterTargetUserPlaceholder": "按目标用户 ID 筛选",
+      "applyFilters": "筛选",
+      "resetFilters": "重置",
+      "loading": "正在加载审计日志...",
+      "loadFailed": "加载审计日志失败",
+      "empty": "暂无审计记录",
+      "total": "共 {count} 条记录",
+      "previous": "上一页",
+      "next": "下一页",
+      "columns": {
+        "time": "时间",
+        "actor": "操作者",
+        "action": "动作",
+        "target": "目标",
+        "summary": "摘要"
       }
     }
   }

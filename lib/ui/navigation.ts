@@ -1,8 +1,9 @@
-import { KeyRound, LayoutDashboard, PanelsTopLeft, Settings, type LucideIcon } from 'lucide-react';
+import { KeyRound, LayoutDashboard, PanelsTopLeft, Settings, ShieldCheck, type LucideIcon } from 'lucide-react';
 
 export type AppNavigationItem = {
-  href: '/admin' | '/preview' | '/mcp' | '/settings';
+  href: '/admin' | '/preview' | '/mcp' | '/settings' | '/system';
   icon: LucideIcon;
+  adminOnly?: boolean;
   match: (pathname: string) => boolean;
 };
 
@@ -30,6 +31,12 @@ export const appNavigationItems: AppNavigationItem[] = [
     href: '/settings',
     icon: Settings,
     match: (pathname) => matchesRoutePrefix(pathname, '/settings'),
+  },
+  {
+    href: '/system',
+    icon: ShieldCheck,
+    adminOnly: true,
+    match: (pathname) => matchesRoutePrefix(pathname, '/system'),
   },
 ];
 
@@ -69,4 +76,16 @@ export function resolveAdminProductKey(productKeys: string[], requestedProductKe
   }
 
   return productKeys[0];
+}
+
+export function buildSystemHref() {
+  return '/system';
+}
+
+export function buildSystemUserHref(userId: string) {
+  return `/system/users/${encodeURIComponent(userId)}`;
+}
+
+export function buildSystemUserProductHref(userId: string, productKey: string) {
+  return `/system/users/${encodeURIComponent(userId)}/products/${encodeURIComponent(productKey)}`;
 }

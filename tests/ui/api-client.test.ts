@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-
-import { ApiClientError, fetchJson, isApiClientError } from '@/lib/ui/api-client';
+import { ApiClientError, fetchJson, isApiClientError, withScopeUserId } from '@/lib/ui/api-client';
 
 describe('api-client', () => {
   afterEach(() => {
@@ -50,5 +49,14 @@ describe('api-client', () => {
   test('identifies ApiClientError instances reliably', () => {
     expect(isApiClientError(new ApiClientError('failed', 500))).toBe(true);
     expect(isApiClientError(new Error('failed'))).toBe(false);
+  });
+
+  test('appends an encoded asUserId scope query parameter when scopeUserId is provided', () => {
+    expect(withScopeUserId('/api/products', 'user-1')).toBe('/api/products?asUserId=user-1');
+    expect(withScopeUserId('/api/products?x=1', 'user 1/a')).toBe('/api/products?x=1&asUserId=user%201%2Fa');
+  });
+
+  test('returns the original url when scopeUserId is absent', () => {
+    expect(withScopeUserId('/api/products')).toBe('/api/products');
   });
 });

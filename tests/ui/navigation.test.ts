@@ -4,6 +4,9 @@ import {
   appNavigationItems,
   buildAdminHref,
   buildPreviewHref,
+  buildSystemHref,
+  buildSystemUserHref,
+  buildSystemUserProductHref,
   isWorkspaceNavigationRoute,
   resolveAdminProductKey,
   workspaceRouteHrefs,
@@ -30,8 +33,8 @@ describe('navigation helpers', () => {
     expect(buildAdminHref()).toBe('/admin');
   });
 
-  test('includes admin, preview, mcp, and settings navigation entries', () => {
-    expect(appNavigationItems.map((item) => item.href)).toEqual(['/admin', '/preview', '/mcp', '/settings']);
+  test('includes admin, preview, mcp, settings, and system navigation entries', () => {
+    expect(appNavigationItems.map((item) => item.href)).toEqual(['/admin', '/preview', '/mcp', '/settings', '/system']);
   });
 
   test('exposes workspace route hrefs from the same navigation source-of-truth', () => {
@@ -88,5 +91,21 @@ describe('navigation helpers', () => {
 
   test('returns undefined when no products exist', () => {
     expect(resolveAdminProductKey([], 'crm')).toBeUndefined();
+  });
+
+  test('marks system navigation as admin-only and matches nested system routes', () => {
+    const systemNavigation = appNavigationItems.find((item) => item.href === '/system');
+
+    expect(systemNavigation?.adminOnly).toBe(true);
+    expect(systemNavigation?.match('/system')).toBe(true);
+    expect(systemNavigation?.match('/system/users/u1')).toBe(true);
+    expect(systemNavigation?.match('/settings')).toBe(false);
+    expect(appNavigationItems.find((item) => item.href === '/admin')?.adminOnly).toBeUndefined();
+  });
+
+  test('builds system hrefs with encoded user and product segments', () => {
+    expect(buildSystemHref()).toBe('/system');
+    expect(buildSystemUserHref('user 1/a')).toBe('/system/users/user%201%2Fa');
+    expect(buildSystemUserProductHref('user 1', 'crm/erp')).toBe('/system/users/user%201/products/crm%2Ferp');
   });
 });

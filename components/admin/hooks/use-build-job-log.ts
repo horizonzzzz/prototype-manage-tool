@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { BuildJobItem, BuildJobLogItem, BuildJobLogStreamEvent, BuildJobStepItem, BuildJobStepKey } from '@/lib/types';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import {
   applyBuildJobLogStreamEvent,
   buildBuildJobLogStreamUrl,
@@ -17,6 +17,7 @@ export function useActiveBuildJobLog(
   activeJobId: number | undefined,
   activeJob: BuildJobItem | null,
   selectedLogStepKey: BuildJobStepKey | null,
+  scopeUserId?: string,
 ): BuildJobLogItem | null {
   const [activeJobLog, setActiveJobLog] = useState<BuildJobLogItem | null>(null);
   const activeSessionKeyRef = useRef<string | null>(null);
@@ -46,7 +47,9 @@ export function useActiveBuildJobLog(
 
     async function loadLog(): Promise<void> {
       try {
-        const payload = await fetchJson<BuildJobLogItem>(`/api/build-jobs/${currentJobId}/logs?step=${currentLogStep}`);
+        const payload = await fetchJson<BuildJobLogItem>(
+          withScopeUserId(`/api/build-jobs/${currentJobId}/logs?step=${currentLogStep}`, scopeUserId),
+        );
         if (!cancelled) {
           setActiveJobLog((current) => mergeBuildJobLogSnapshot(current, payload));
         }
@@ -68,7 +71,7 @@ export function useActiveBuildJobLog(
           return;
         }
 
-        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentJobId, streamStep));
+        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentJobId, streamStep, scopeUserId));
         const handleStreamEvent = (messageEvent: MessageEvent<string>) => {
           if (cancelled) {
             return;
@@ -108,7 +111,7 @@ export function useActiveBuildJobLog(
       }
       eventSource?.close();
     };
-  }, [activeJobId, logStep, shouldPoll, shouldStream]);
+  }, [activeJobId, logStep, scopeUserId, shouldPoll, shouldStream]);
 
   return activeJobLog;
 }
@@ -117,6 +120,7 @@ export function useHistoryBuildJobLog(
   historyDrawerOpen: boolean,
   historyActiveJob: BuildJobItem | null,
   historySelectedStep: BuildJobStepItem | null,
+  scopeUserId?: string,
 ): BuildJobLogItem | null {
   const [historyJobLog, setHistoryJobLog] = useState<BuildJobLogItem | null>(null);
   const historySessionKeyRef = useRef<string | null>(null);
@@ -146,7 +150,9 @@ export function useHistoryBuildJobLog(
 
     async function loadHistoryLog(): Promise<void> {
       try {
-        const payload = await fetchJson<BuildJobLogItem>(`/api/build-jobs/${currentHistoryJobId}/logs?step=${logStep}`);
+        const payload = await fetchJson<BuildJobLogItem>(
+          withScopeUserId(`/api/build-jobs/${currentHistoryJobId}/logs?step=${logStep}`, scopeUserId),
+        );
         if (!cancelled) {
           setHistoryJobLog((current) => mergeBuildJobLogSnapshot(current, payload));
         }
@@ -166,7 +172,7 @@ export function useHistoryBuildJobLog(
           return;
         }
 
-        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentHistoryJobId, streamStep));
+        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentHistoryJobId, streamStep, scopeUserId));
         const handleStreamEvent = (messageEvent: MessageEvent<string>) => {
           if (cancelled) {
             return;
@@ -206,7 +212,7 @@ export function useHistoryBuildJobLog(
       }
       eventSource?.close();
     };
-  }, [historyDrawerOpen, historyJobId, historyLogStep, historyUpdateMode]);
+  }, [historyDrawerOpen, historyJobId, historyLogStep, historyUpdateMode, scopeUserId]);
 
   return historyJobLog;
 }

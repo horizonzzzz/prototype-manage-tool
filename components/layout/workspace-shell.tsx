@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { Layers3, Menu } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useTranslations } from 'next-intl';
 
 import { ThemeToggle } from '@/components/layout/theme-toggle';
@@ -19,7 +20,8 @@ interface WorkspaceShellProps {
 export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const t = useTranslations('workspaceShell');
   const pathname = usePathname();
-
+  const { data: session } = useSession();
+  const visibleNavigationItems = appNavigationItems.filter((item) => !item.adminOnly || session?.user?.role === 'admin');
   const renderNav = () => (
     <>
       <div className="flex h-14 items-center border-b px-6">
@@ -32,7 +34,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
       </div>
       <div className="flex-1 overflow-auto py-4">
         <nav className="grid items-start px-4 text-sm font-medium">
-          {appNavigationItems.map((item) => {
+          {visibleNavigationItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.match(pathname);
             const resolvedNavigationLabel = t(`nav.${item.href.slice(1)}`);
