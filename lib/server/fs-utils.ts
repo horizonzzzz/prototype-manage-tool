@@ -21,6 +21,23 @@ export async function ensureAppDirectories() {
 }
 
 const RETRYABLE_EOCD_ERROR = /End of central directory record signature not found|Either not a zip file|file is truncated/i;
+const IGNORED_ARCHIVE_DIRECTORIES = new Set(['node_modules', '.git', '__MACOSX']);
+const IGNORED_ARCHIVE_FILES = new Set(['.DS_Store', 'Thumbs.db']);
+
+function shouldIgnoreArchiveEntry(normalizedPath: string) {
+  const isDirectory = normalizedPath.endsWith('/');
+  const segments = normalizedPath.split('/').filter((segment) => segment.length > 0 && segment !== '.');
+
+  if (segments.some((segment) => IGNORED_ARCHIVE_DIRECTORIES.has(segment))) {
+    return true;
+  }
+
+  if (!isDirectory && segments.length > 0 && IGNORED_ARCHIVE_FILES.has(segments[segments.length - 1])) {
+    return true;
+  }
+
+  return false;
+}
 
 function shouldFallbackToBufferOpen(error: unknown) {
   return error instanceof Error && RETRYABLE_EOCD_ERROR.test(error.message);
@@ -75,7 +92,12 @@ export async function probeZipArchive(zipPath: string) {
 
 async function extractEntry(zipFile: yauzl.ZipFile, entry: yauzl.Entry, tempDir: string) {
   const normalizedPath = entry.fileName.replace(/\\/g, '/');
+  // 先做路径越界校验，避免恶意路径通过忽略规则绕过检查。
   const destinationPath = ensureChildPath(tempDir, normalizedPath);
+
+  if (shouldIgnoreArchiveEntry(normalizedPath)) {
+    return;
+  }
 
   if (/\/$/.test(normalizedPath)) {
     await fse.ensureDir(destinationPath);
@@ -155,7 +177,7 @@ export async function findStaticSiteRoot(startDir: string): Promise<StaticSiteRo
     : [];
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) {
+    if (!entry.isDirectory() || IGNORED_ARCHIVE_DIRECTORIES.has(entry.name)) {
       continue;
     }
 
@@ -180,7 +202,7 @@ export async function findFileRoot(startDir: string, fileName: string): Promise<
   }
 
   for (const entry of entries) {
-    if (entry.isDirectory()) {
+    if (entry.isDirectory() && !IGNORED_ARCHIVE_DIRECTORIES.has(entry.name)) {
       const found = await findFileRoot(path.join(startDir, entry.name), fileName);
       if (found) {
         return found;

@@ -202,9 +202,24 @@
     }
   },
   "fileDropzone": {
-    "helperText": "支持包含 package.json/build 产物的项目，或包含 index.html/静态资源的纯 HTML 压缩包（也支持唯一的 HTML 入口），系统会自动识别",
-    "prompt": "拖拽或点击上传源码 zip",
-    "remove": "移除文件"
+    "helperText": "支持上传 zip 压缩包或直接拖入/选择项目文件夹（浏览器自动打包并忽略 node_modules、.git）；兼容包含 package.json/build 产物的项目与纯 HTML 静态站点。",
+    "prompt": "拖拽源码 zip 或文件夹到此处",
+    "selectZip": "选择 zip 文件",
+    "selectFolder": "选择文件夹",
+    "packaging": "正在整理文件夹…",
+    "folderSummary": "{folderName}（文件夹，{fileCount} 个文件）→ {zipName}",
+    "folderSkippedHint": "已自动跳过 {skippedCount} 项无关文件或目录",
+    "remove": "移除文件",
+    "errors": {
+      "multipleItems": "请一次拖入一个 zip 文件或一个文件夹。",
+      "unsupportedFile": "仅支持 zip 压缩包或文件夹。",
+      "emptyFolder": "所选文件夹为空，请检查后重试。",
+      "noUploadableFiles": "所选文件夹中没有可上传的文件（node_modules、.git 等目录已自动忽略）。",
+      "tooManyFiles": "文件夹内文件数量超过上限（最多 {maxFiles} 个文件）。",
+      "maxDepthExceeded": "文件夹目录层级过深（最多 {maxDepth} 层）。",
+      "exceedsMaxSize": "打包后的 zip 超过 {maxMb}MB 上限，请清理无关大文件后重试。",
+      "readFailed": "读取文件夹失败，请重试或手动压缩为 zip 后上传。"
+    }
   },
   "buildHistory": {
     "title": "构建日志",
@@ -238,7 +253,7 @@
     },
     "uploadVersionDialog": {
       "title": "上传新版本",
-      "description": "填写版本信息并上传源码压缩包。创建成功后会在单独的弹窗中展示任务状态和日志。"
+      "description": "填写版本信息并上传源码 zip 或文件夹。创建成功后会在单独的弹窗中展示任务状态和日志。"
     },
     "uploadVersionForm": {
       "versionLabel": "版本号",
@@ -247,7 +262,7 @@
       "titlePlaceholder": "例如 CRM 首版",
       "remarkLabel": "更新说明 (可选)",
       "remarkPlaceholder": "可选",
-      "fileLabel": "源码压缩包",
+      "fileLabel": "源码包或文件夹",
       "uploadFailed": "上传失败",
       "cancel": "取消",
       "uploading": "正在上传...",

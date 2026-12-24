@@ -1,6 +1,6 @@
 'use client';
 
-import type { FormEventHandler } from 'react';
+import { useState, type FormEventHandler } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 
@@ -36,6 +36,8 @@ export function UploadVersionForm({
   onSubmit,
 }: UploadVersionFormProps) {
   const t = useTranslations('admin.uploadVersionForm');
+  const [packagingFolder, setPackagingFolder] = useState(false);
+  const submitDisabled = uploading || packagingFolder;
 
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
@@ -52,7 +54,12 @@ export function UploadVersionForm({
       </FormField>
 
       <FormField label={t('fileLabel')} required error={uploadError}>
-        <FileDropzone file={selectedUploadFile} onFileChange={onFileChange} disabled={uploading} />
+        <FileDropzone
+          file={selectedUploadFile}
+          onFileChange={onFileChange}
+          disabled={uploading}
+          onBusyChange={setPackagingFolder}
+        />
       </FormField>
 
       {uploadError ? (
@@ -63,10 +70,10 @@ export function UploadVersionForm({
       ) : null}
 
       <div className="flex items-center justify-end gap-2 border-t border-[color:var(--border)] pt-4">
-        <Button type="button" variant="secondary" onClick={onCancel} disabled={uploading}>
+        <Button type="button" variant="secondary" onClick={onCancel} disabled={submitDisabled}>
           {t('cancel')}
         </Button>
-        <Button type="submit" disabled={uploading}>
+        <Button type="submit" disabled={submitDisabled}>
           {uploading ? t('uploading') : t('submit')}
         </Button>
       </div>

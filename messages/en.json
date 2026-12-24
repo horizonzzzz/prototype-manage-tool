@@ -202,9 +202,24 @@
     }
   },
   "fileDropzone": {
-    "helperText": "Supports a build project with package.json/build output or a static HTML package with index.html/assets (a single HTML entry is also accepted). The format is detected automatically.",
-    "prompt": "Drag a source zip here or click to upload",
-    "remove": "Remove file"
+    "helperText": "Supports uploading a zip archive or dragging/selecting a project folder (packaged in the browser while ignoring node_modules and .git). Works for both package.json/build projects and static HTML sites.",
+    "prompt": "Drag a source zip or folder here",
+    "selectZip": "Choose zip file",
+    "selectFolder": "Choose folder",
+    "packaging": "Packaging folder...",
+    "folderSummary": "{folderName} (folder, {fileCount} files) → {zipName}",
+    "folderSkippedHint": "Skipped {skippedCount} ignored item(s)",
+    "remove": "Remove file",
+    "errors": {
+      "multipleItems": "Please drop a single zip file or a single folder.",
+      "unsupportedFile": "Only zip archives or folders are supported.",
+      "emptyFolder": "The selected folder is empty.",
+      "noUploadableFiles": "No uploadable files found in the selected folder (node_modules and .git are ignored automatically).",
+      "tooManyFiles": "The folder exceeds the file count limit (maximum {maxFiles} files).",
+      "maxDepthExceeded": "The folder nesting is too deep (maximum {maxDepth} levels).",
+      "exceedsMaxSize": "The packaged zip exceeds the {maxMb}MB limit. Remove large unnecessary files and try again.",
+      "readFailed": "Failed to read the folder. Try again or compress it as a zip manually."
+    }
   },
   "buildHistory": {
     "title": "Build log",
@@ -238,7 +253,7 @@
     },
     "uploadVersionDialog": {
       "title": "Upload new version",
-      "description": "Enter version details and upload the source archive. A separate dialog will show the task status and logs after creation."
+      "description": "Enter version details and upload a source zip or folder. A separate dialog will show the task status and logs after creation."
     },
     "uploadVersionForm": {
       "versionLabel": "Version",
@@ -247,7 +262,7 @@
       "titlePlaceholder": "For example: CRM first release",
       "remarkLabel": "Release notes (Optional)",
       "remarkPlaceholder": "Optional",
-      "fileLabel": "Source archive",
+      "fileLabel": "Source archive or folder",
       "uploadFailed": "Upload failed",
       "cancel": "Cancel",
       "uploading": "Uploading...",

@@ -172,7 +172,8 @@ Flow:
 
 Current upload constraints:
 
-- only `.zip` uploads are accepted
+- only `.zip` uploads are accepted by the API; the upload dropzone also supports dragging or selecting a folder, packaging it into a `.zip` in the browser via `lib/ui/folder-upload.ts` (`fflate`) while ignoring `node_modules`, `.git`, `__MACOSX`, `.DS_Store`, and `Thumbs.db`
+- as a server-side fallback, `extractZipToTemp`, `findFileRoot`, and `findStaticSiteRoot` in `lib/server/fs-utils.ts` skip `node_modules`, `.git`, and `__MACOSX` entries/directories (and `.DS_Store` / `Thumbs.db` files during extraction)
 - an archive must contain either a `package.json` with a `build` script, or a static HTML entry (`index.html` or one uniquely named `.html` file)
 - only `pnpm` and `npm` are supported for build projects
 - build-project output must come from `dist/`; static HTML packages publish their detected site root
