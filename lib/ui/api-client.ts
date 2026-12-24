@@ -14,6 +14,15 @@ export function isApiClientError(error: unknown): error is ApiClientError {
   return error instanceof ApiClientError;
 }
 
+export function withScopeUserId(url: string, scopeUserId?: string): string {
+  if (!scopeUserId) {
+    return url;
+  }
+
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}asUserId=${encodeURIComponent(scopeUserId)}`;
+}
+
 export async function fetchJson<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
   const response = await fetch(input, init);
   const payload = (await response.json()) as ApiResponse<T>;

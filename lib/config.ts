@@ -34,5 +34,8 @@ export const appConfig = {
   sqliteDir: path.join(dataDir, 'sqlite'),
   avatarMaxBytes: Number(process.env.AVATAR_MAX_MB ?? '2') * 1024 * 1024,
   uploadMaxBytes: Number(process.env.UPLOAD_MAX_MB ?? '200') * 1024 * 1024,
+  adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase() || '',
+  adminPasswordHash: process.env.ADMIN_PASSWORD_HASH?.trim() || '',
+  adminPassword: process.env.ADMIN_PASSWORD ?? '',
   databaseUrl,
 };

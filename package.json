@@ -19,6 +19,8 @@
     "prisma:migrate": "prisma migrate dev --name init",
     "db:push": "prisma db push",
     "db:seed": "tsx scripts/seed.ts",
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
+    "admin:hash-password": "tsx scripts/hash-admin-password.ts",
     "init": "pnpm prisma:generate && pnpm db:push && pnpm db:seed"
   },
   "dependencies": {

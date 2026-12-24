@@ -1,3 +1,5 @@
+import type { UserRole } from '@/lib/domain/roles';
+
 export type ApiResponse<T> = {
   success: boolean;
   message: string;
@@ -157,4 +159,54 @@ export type McpApiKeyItem = {
   expiresAt: string | null;
   createdAt: string;
   products: McpAuthorizedProductItem[];
+};
+
+export type SystemUserListItem = {
+  id: string;
+  email: string;
+  name: string;
+  image: string | null;
+  role: UserRole;
+  isEnvManaged: boolean;
+  productCount: number;
+  publishedVersionCount: number;
+  mcpKeyCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SystemUserListResponse = {
+  items: SystemUserListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type SystemUserDetail = SystemUserListItem & {
+  products: ProductListItem[];
+  mcpKeys: McpApiKeyItem[];
+  availableProducts: McpAuthorizedProductItem[];
+};
+
+export type AdminAuditLogItem = {
+  id: number;
+  actorId: string;
+  actorEmail: string;
+  actorName: string;
+  action: string;
+  targetUserId: string | null;
+  targetType: string;
+  targetId: string | null;
+  summary: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export type AdminAuditLogListResponse = {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 };

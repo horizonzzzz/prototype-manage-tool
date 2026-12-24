@@ -4,6 +4,7 @@ import { PrismaAdapter } from '@auth/prisma-adapter';
 
 import { appConfig } from '@/lib/config';
 import { prisma } from '@/lib/prisma';
+import { normalizeUserRole } from '@/lib/domain/roles';
 import { authenticateUser, loginSchema } from '@/lib/server/auth-service';
 
 export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
@@ -32,6 +33,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
           name: user.name,
           email: user.email,
           image: user.image,
+          role: normalizeUserRole(user.role),
         };
       },
     }),
@@ -43,6 +45,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         token.name = user.name;
         token.email = user.email;
         token.picture = user.image;
+        token.role = normalizeUserRole(user.role);
       }
 
       if (trigger === 'update' && session?.user) {
@@ -57,6 +60,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         token.picture = typeof session.user.image === 'string' ? session.user.image : null;
       }
 
+      token.role = normalizeUserRole(typeof token.role === 'string' ? token.role : undefined);
       return token;
     },
     session({ session, token }) {
@@ -65,6 +69,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         session.user.name = typeof token.name === 'string' ? token.name : undefined;
         session.user.email = typeof token.email === 'string' ? token.email : '';
         session.user.image = typeof token.picture === 'string' ? token.picture : null;
+        session.user.role = normalizeUserRole(typeof token.role === 'string' ? token.role : undefined);
       }
 
       return session;

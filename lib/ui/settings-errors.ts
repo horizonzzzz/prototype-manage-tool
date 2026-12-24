@@ -6,6 +6,7 @@ export const SETTINGS_ERROR_TRANSLATION_KEYS = {
   current_password_incorrect: 'errors.currentPasswordIncorrect',
   password_too_short: 'errors.passwordTooShort',
   password_confirmation_mismatch: 'errors.passwordConfirmationMismatch',
+  password_managed_by_env: 'errors.passwordManagedByEnv',
 } as const;
 
 export function resolveSettingsErrorTranslationKey(code: string | null | undefined) {

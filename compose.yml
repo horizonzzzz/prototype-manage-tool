@@ -16,6 +16,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET}
       MCP_TOKEN_ENCRYPTION_KEY: ${MCP_TOKEN_ENCRYPTION_KEY:-}
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-200}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
@@ -37,6 +40,9 @@ services:
       AUTH_SECRET: ${AUTH_SECRET}
       MCP_TOKEN_ENCRYPTION_KEY: ${MCP_TOKEN_ENCRYPTION_KEY:-}
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-200}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     volumes:
       - ./docker-data:/app/data
     command: sh -c "pnpm prisma:generate && pnpm db:push"

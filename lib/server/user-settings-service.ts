@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import { appConfig } from '@/lib/config';
 import { ensureChildPath } from '@/lib/domain/path-safety';
+import { normalizeUserRole, type UserRole } from '@/lib/domain/roles';
+import { isEnvManagedAdminEmail } from '@/lib/server/admin-bootstrap';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, verifyPassword } from '@/lib/server/password';
 
@@ -24,6 +26,7 @@ export const USER_SETTINGS_ERROR_CODES = {
   currentPasswordIncorrect: 'current_password_incorrect',
   passwordTooShort: 'password_too_short',
   passwordConfirmationMismatch: 'password_confirmation_mismatch',
+  passwordManagedByEnv: 'password_managed_by_env',
 } as const;
 
 export type UserSettingsErrorCode = (typeof USER_SETTINGS_ERROR_CODES)[keyof typeof USER_SETTINGS_ERROR_CODES];
@@ -43,6 +46,8 @@ export type UserSettingsProfile = {
   name: string;
   email: string;
   image: string | null;
+  role: UserRole;
+  passwordManagedByEnv: boolean;
 };
 
 type UpdateUserProfileInput = {
@@ -125,6 +130,7 @@ export async function getUserSettings(userId: string): Promise<UserSettingsProfi
       name: true,
       email: true,
       image: true,
+      role: true,
     },
   });
 
@@ -137,6 +143,8 @@ export async function getUserSettings(userId: string): Promise<UserSettingsProfi
     name: user.name?.trim() || user.email,
     email: user.email,
     image: user.image,
+    role: normalizeUserRole(user.role),
+    passwordManagedByEnv: isEnvManagedAdminEmail(user.email),
   };
 }
 
@@ -147,6 +155,7 @@ export async function updateUserProfile({ userId, name, avatarFile }: UpdateUser
       id: true,
       email: true,
       image: true,
+      role: true,
     },
   });
 
@@ -181,6 +190,7 @@ export async function updateUserProfile({ userId, name, avatarFile }: UpdateUser
         name: true,
         email: true,
         image: true,
+        role: true,
       },
     });
   } catch (error) {
@@ -202,6 +212,8 @@ export async function updateUserProfile({ userId, name, avatarFile }: UpdateUser
     name: updatedUser.name?.trim() || updatedUser.email,
     email: updatedUser.email,
     image: updatedUser.image,
+    role: normalizeUserRole(updatedUser.role),
+    passwordManagedByEnv: isEnvManagedAdminEmail(updatedUser.email),
   };
 }
 
@@ -224,11 +236,16 @@ export async function changeUserPassword({
     select: {
       id: true,
       passwordHash: true,
+      email: true,
     },
   });
 
   if (!user) {
     throw new UserSettingsError(USER_SETTINGS_ERROR_CODES.userNotFound);
+  }
+
+  if (isEnvManagedAdminEmail(user.email)) {
+    throw new UserSettingsError(USER_SETTINGS_ERROR_CODES.passwordManagedByEnv);
   }
 
   if (!verifyPassword(currentPassword, user.passwordHash)) {

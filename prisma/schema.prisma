@@ -14,11 +14,13 @@ model User {
   emailVerified DateTime?
   image         String?
   passwordHash  String?
+  role          String        @default("user")
   accounts      Account[]
   sessions      Session[]
   mcpApiKeys    McpApiKey[]
   products      Product[]
   uploadRecords UploadRecord[]
+  adminAuditLogs AdminAuditLog[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }
@@ -168,4 +170,21 @@ model McpApiKeyProduct {
 
   @@id([apiKeyId, productId])
   @@index([productId])
+}
+
+model AdminAuditLog {
+  id           Int      @id @default(autoincrement())
+  actorId      String
+  action       String
+  targetUserId String?
+  targetType   String
+  targetId     String?
+  summary      String
+  metadataJson String?
+  createdAt    DateTime @default(now())
+  actor        User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([createdAt])
 }
