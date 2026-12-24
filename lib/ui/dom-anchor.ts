@@ -121,7 +121,9 @@ export function normalizePrototypePagePath(
 
   const search = pairs.length > 0 ? `?${pairs.join('&')}` : '';
   const rawHash = locationLike.hash ?? '';
-  const hash = rawHash ? (rawHash.startsWith('#') ? rawHash : `#${rawHash}`) : '';
+  // 将空 hash 写法（# / #/）统一归并到根路径，避免 SPA 初始无 hash 与回到首页不一致。
+  const strippedHash = rawHash === '#' || rawHash === '#/' ? '' : rawHash;
+  const hash = strippedHash ? (strippedHash.startsWith('#') ? strippedHash : `#${strippedHash}`) : '';
 
   return `${pathname}${search}${hash}`;
 }

@@ -332,6 +332,13 @@ describe('normalizePrototypePagePath', () => {
     ).toBe('/list?a=1&b=2#top');
     expect(normalizePrototypePagePath({ pathname: 'detail' })).toBe('/detail');
   });
+
+  it('normalizes bare hash roots to / while keeping named hash routes', () => {
+    expect(normalizePrototypePagePath({ pathname: '/p/alpha/index.html', hash: '#' })).toBe('/');
+    expect(normalizePrototypePagePath({ pathname: '/p/alpha/index.html', hash: '#/' })).toBe('/');
+    expect(normalizePrototypePagePath({ pathname: '/p/alpha/index.html', hash: '#/overview' })).toBe('/#/overview');
+    expect(normalizePrototypePagePath({ pathname: '/p/alpha/index.html', hash: '#top' })).toBe('/#top');
+  });
 });
 
 describe('isVolatileClassName', () => {

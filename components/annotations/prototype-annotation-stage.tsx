@@ -109,10 +109,16 @@ function stringMapsEqual(a: Record<string, string>, b: Record<string, string>) {
 }
 
 function buildPageUrl(assetUrl: string, shareToken: string, pagePath: string) {
-  if (pagePath === '/') return assetUrl;
-  const withoutIndex = assetUrl.replace(/\/index\.html(?:[?#].*)?$/, '').replace(/\/+$/, '');
+  const cleanAssetUrl = assetUrl.replace(/[?#].*$/, '');
+  const normalizedPath = pagePath.startsWith('/') ? pagePath : `/${pagePath}`;
+  if (normalizedPath === '/') return assetUrl;
+  // hash 或 query 路由需保留入口 HTML 路径，否则 /p/<token>/#/... 会因缺少 slug 返回 404。
+  if (normalizedPath.startsWith('/#') || normalizedPath.startsWith('/?')) {
+    return `${cleanAssetUrl || `/p/${shareToken}/index.html`}${normalizedPath.slice(1)}`;
+  }
+  const withoutIndex = cleanAssetUrl.replace(/\/index\.html$/, '').replace(/\/+$/, '');
   const base = withoutIndex || `/p/${shareToken}`;
-  return `${base}${pagePath.startsWith('/') ? pagePath : `/${pagePath}`}`;
+  return `${base}${normalizedPath}`;
 }
 
 function readPagePathFromWindow(win: Window, shareToken: string) {
@@ -451,8 +457,39 @@ export function PrototypeAnnotationStage({
     setActiveAnnotationId(annotation.id);
     activeAnnotationIdRef.current = annotation.id;
     if (annotation.pagePath !== targetPage) {
+      const nextUrl = buildPageUrl(normalizedAssetUrl, shareToken, annotation.pagePath);
       pendingLocateRef.current = { annotationId: annotation.id, scroll: options.scroll ?? true };
-      setIframeSrc(buildPageUrl(normalizedAssetUrl, shareToken, annotation.pagePath));
+      const iframe = iframeRef.current;
+      let win: Window | null = null;
+      try {
+        win = iframe?.contentWindow ?? null;
+      } catch {
+        win = null;
+      }
+
+      if (win && win.location && win.location.href !== 'about:blank') {
+        try {
+          const targetUrl = new URL(nextUrl, win.location.origin);
+          if (
+            targetUrl.origin === win.location.origin &&
+            targetUrl.pathname === win.location.pathname &&
+            targetUrl.search === win.location.search &&
+            win.location.hash !== targetUrl.hash
+          ) {
+            // 同文档 hash 切换不重载 iframe，避免丢失 SPA 状态或因 iframeSrc 未变化而不触发跳转。
+            win.location.hash = targetUrl.hash;
+            return;
+          }
+          if (nextUrl === iframeSrc) {
+            win.location.href = targetUrl.toString();
+            return;
+          }
+        } catch {
+          // Fall back to updating iframeSrc below.
+        }
+      }
+
+      setIframeSrc(nextUrl);
       setIframeLoaded(false);
       return;
     }
@@ -716,6 +753,17 @@ export function PrototypeAnnotationStage({
       resolveAll();
       updateRectsNow();
       scheduleRects();
+
+      const pending = pendingLocateRef.current;
+      if (pending) {
+        const target = annotationsRef.current.find((annotation) => annotation.id === pending.annotationId);
+        if (target && target.pagePath === updatedPath) {
+          pendingLocateRef.current = null;
+          window.setTimeout(() => {
+            locateRef.current(target, { scroll: pending.scroll });
+          }, 0);
+        }
+      }
     };
 
     const onMove = (event: Event) => handleIframePointerMove(event as MouseEvent);

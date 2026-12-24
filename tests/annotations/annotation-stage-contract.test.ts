@@ -53,6 +53,13 @@ describe('annotation UI source contracts', () => {
     expect(source).toContain('suppressHydrationWarning');
   });
 
+  test('annotation stage preserves entry html for hash/query routes and supports in-document hash jumps', () => {
+    const source = readProjectSource('components/annotations/prototype-annotation-stage.tsx');
+    expect(source).toContain("normalizedPath.startsWith('/#') || normalizedPath.startsWith('/?')");
+    expect(source).toContain('win.location.hash = targetUrl.hash');
+    expect(source).toContain('nextUrl === iframeSrc');
+  });
+
   test('markdown rendering avoids raw HTML and unsafe injection', () => {
     const source = readProjectSource('components/annotations/annotation-markdown.tsx');
     expect(source).toContain('ReactMarkdown');
