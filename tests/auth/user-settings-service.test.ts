@@ -96,6 +96,7 @@ describe('user settings service', () => {
         name: true,
         email: true,
         image: true,
+        role: true,
       },
     });
     expect(userUpdateMock.mock.invocationCallOrder[0]).toBeLessThan(rmMock.mock.invocationCallOrder[0]);
