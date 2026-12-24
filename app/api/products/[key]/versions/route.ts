@@ -1,6 +1,5 @@
-import { ok } from '@/lib/api';
-import { fail } from '@/lib/api';
-import { getApiUser } from '@/lib/server/api-auth';
+import { fail, ok } from '@/lib/api';
+import { resolveApiAccessScope } from '@/lib/server/access-scope';
 import { prisma } from '@/lib/prisma';
 import { serializeUploadRecord, serializeVersion } from '@/lib/server/serializers';
 
@@ -9,9 +8,9 @@ type Context = {
 };
 
 export async function GET(request: Request, context: Context) {
-  const user = await getApiUser();
-  if (!user?.id) {
-    return fail('Unauthorized', 401);
+  const { scope, response } = await resolveApiAccessScope(request);
+  if (response || !scope) {
+    return response ?? fail('Unauthorized', 401);
   }
 
   const { key } = await context.params;
@@ -19,7 +18,7 @@ export async function GET(request: Request, context: Context) {
 
   if (searchParams.get('includeRecords') === 'true') {
     const records = await prisma.uploadRecord.findMany({
-      where: { userId: user.id, productKey: key },
+      where: { userId: scope.targetUserId, productKey: key },
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
@@ -28,7 +27,7 @@ export async function GET(request: Request, context: Context) {
   }
 
   const product = await prisma.product.findFirst({
-    where: { key, ownerId: user.id },
+    where: { key, ownerId: scope.targetUserId },
     include: { versions: true },
   });
 
@@ -38,4 +37,3 @@ export async function GET(request: Request, context: Context) {
 
   return ok((product?.versions ?? []).map((version) => serializeVersion(version, latestVersion)));
 }
-

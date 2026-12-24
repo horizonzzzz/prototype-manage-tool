@@ -1,5 +1,5 @@
 import { fail, ok } from '@/lib/api';
-import { getApiUser } from '@/lib/server/api-auth';
+import { resolveApiAccessScope } from '@/lib/server/access-scope';
 import { getBuildJobLog } from '@/lib/server/build-job-service';
 
 type Context = {
@@ -8,9 +8,9 @@ type Context = {
 
 export async function GET(request: Request, context: Context) {
   try {
-    const user = await getApiUser();
-    if (!user?.id) {
-      return fail('Unauthorized', 401);
+    const { scope, response } = await resolveApiAccessScope(request);
+    if (response || !scope) {
+      return response ?? fail('Unauthorized', 401);
     }
 
     const { id } = await context.params;
@@ -21,7 +21,7 @@ export async function GET(request: Request, context: Context) {
       return fail('Missing required step query parameter', 400);
     }
 
-    return ok(await getBuildJobLog(user.id, Number(id), step));
+    return ok(await getBuildJobLog(scope.targetUserId, Number(id), step));
   } catch (error) {
     return fail(error instanceof Error ? error.message : '获取任务日志失败', 400);
   }
