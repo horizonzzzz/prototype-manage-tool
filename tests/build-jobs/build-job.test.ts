@@ -275,7 +275,7 @@ Max open files            1024                 1024                 files
     expect(rewrittenCss).toContain('url("../../assets/geist-latin.woff2")');
   });
 
-  test('keeps allowed platform paths unchanged when normalizing output', async () => {
+  test('preserves api paths and rewrites removed prototype paths when normalizing output', async () => {
     const projectDir = await createTempProject({
       'dist/index.html':
         '<html><head><script src="/api/manifest"></script><script src="/prototypes/demo/v1/index.html"></script></head></html>',
@@ -284,10 +284,11 @@ Max open files            1024                 1024                 files
     const result = await normalizeBuildOutputPaths(path.join(projectDir, 'dist'));
     const rewrittenHtml = await fs.readFile(path.join(projectDir, 'dist', 'index.html'), 'utf8');
 
-    expect(result.rewritten).toBe(false);
-    expect(result.rewrittenCount).toBe(0);
+    expect(result.rewritten).toBe(true);
+    expect(result.rewrittenCount).toBe(1);
     expect(rewrittenHtml).toContain('/api/manifest');
-    expect(rewrittenHtml).toContain('/prototypes/demo/v1/index.html');
+    expect(rewrittenHtml).toContain('src="./prototypes/demo/v1/index.html"');
+    expect(rewrittenHtml).not.toContain('src="/prototypes/demo/v1/index.html"');
   });
 
   test('fails when build output misses dist index.html', async () => {

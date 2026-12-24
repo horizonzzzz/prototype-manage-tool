@@ -7,40 +7,26 @@ import mime from 'mime-types';
 import { NextResponse } from 'next/server';
 
 import { ensureChildPath } from '@/lib/domain/path-safety';
-import { prisma } from '@/lib/prisma';
+import { resolveActiveShareByToken } from '@/lib/server/share-service';
 
 type Context = {
-  params: Promise<{ slug: string[] }>;
+  params: Promise<{ token: string; slug: string[] }>;
 };
 
 export async function GET(_: Request, context: Context) {
   try {
-    const { slug } = await context.params;
+    const { token, slug } = await context.params;
 
-    if (!slug?.length || slug.length < 4) {
+    if (!slug?.length) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const [ownerId, productKey, version, ...assetSegments] = slug;
-    const targetVersion = await prisma.productVersion.findFirst({
-      where: {
-        version,
-        status: 'published',
-        product: {
-          key: productKey,
-          ownerId,
-        },
-      },
-      select: {
-        storagePath: true,
-      },
-    });
-
-    if (!targetVersion?.storagePath) {
+    const resolved = await resolveActiveShareByToken(token);
+    if (!resolved?.version.storagePath) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const filePath = ensureChildPath(targetVersion.storagePath, ...assetSegments);
+    const filePath = ensureChildPath(resolved.version.storagePath, ...slug);
     const stat = await fs.stat(filePath);
 
     if (!stat.isFile()) {

@@ -21,6 +21,10 @@ model User {
   products      Product[]
   uploadRecords UploadRecord[]
   adminAuditLogs AdminAuditLog[]
+  prototypeShares PrototypeShare[]
+  authoredAnnotations PrototypeAnnotation[] @relation("AnnotationAuthor")
+  resolvedAnnotations PrototypeAnnotation[] @relation("AnnotationResolver")
+  annotationReplies PrototypeAnnotationReply[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }
@@ -85,9 +89,12 @@ model ProductVersion {
   entryUrl    String
   status      String
   isDefault   Boolean      @default(false)
+  annotationSeq Int        @default(0)
   createdAt   DateTime     @default(now())
   product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
   sourceSnapshot SourceSnapshot?
+  shares      PrototypeShare[]
+  annotations PrototypeAnnotation[]
 
   @@unique([productId, version])
 }
@@ -187,4 +194,73 @@ model AdminAuditLog {
   @@index([actorId, createdAt])
   @@index([targetUserId, createdAt])
   @@index([createdAt])
+}
+
+model PrototypeShare {
+  id            String         @id @default(cuid())
+  versionId     Int
+  token         String         @unique
+  allowComments Boolean        @default(true)
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  version       ProductVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdBy     User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([versionId, revokedAt])
+}
+
+model PrototypeAnnotation {
+  id                String                     @id @default(cuid())
+  versionId         Int
+  number            Int
+  kind              String                     @default("comment")
+  category          String                     @default("general")
+  status            String                     @default("open")
+  content           String
+  pagePath          String
+  elementTag        String
+  elementText       String?
+  anchorJson        String
+  viewportWidth     Int
+  viewportHeight    Int
+  deviceMode        String
+  authorId          String?
+  authorName        String
+  authorRoleTag     String?
+  isGuest           Boolean                    @default(false)
+  guestTokenHash    String?
+  resolvedById      String?
+  resolvedByName    String?
+  resolvedByIsGuest Boolean?
+  resolvedAt        DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  version           ProductVersion             @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  author            User?                      @relation("AnnotationAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  resolvedBy        User?                      @relation("AnnotationResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  replies           PrototypeAnnotationReply[]
+
+  @@unique([versionId, number])
+  @@index([versionId, status, createdAt])
+  @@index([versionId, kind, createdAt])
+  @@index([versionId, pagePath])
+}
+
+model PrototypeAnnotationReply {
+  id             String              @id @default(cuid())
+  annotationId   String
+  content        String
+  authorId       String?
+  authorName     String
+  authorRoleTag  String?
+  isGuest        Boolean             @default(false)
+  guestTokenHash String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  annotation     PrototypeAnnotation @relation(fields: [annotationId], references: [id], onDelete: Cascade)
+  author         User?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([annotationId, createdAt])
 }

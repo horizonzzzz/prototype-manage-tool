@@ -28,6 +28,8 @@ import {
   publishBuildJobLogChunk,
   publishBuildJobLogStatus,
 } from '@/lib/server/build-job-log-stream';
+import { buildSharePageUrl } from '@/lib/domain/annotation';
+import { ensureActiveVersionShare } from '@/lib/server/share-service';
 import {
   ensureAppDirectories,
   extractZipToTemp,
@@ -88,9 +90,6 @@ function getQueueState(): QueueState {
   return globalQueueState.__buildJobQueueState__;
 }
 
-function buildEntryUrl(userId: string, productKey: string, version: string) {
-  return `/prototypes/${userId}/${productKey}/${version}/index.html`;
-}
 
 function getJobPaths(jobId: number, fileName: string) {
   const jobDir = path.join(appConfig.buildJobsDir, String(jobId));
@@ -250,15 +249,17 @@ async function finalizeBuildJobSuccess(jobId: number, publishedPath: string, ste
       data: { isDefault: false },
     });
 
+    const share = await ensureActiveVersionShare(targetVersion.id, job.userId, transaction);
+
     await transaction.productVersion.update({
       where: { id: targetVersion.id },
-        data: {
-          status: 'published',
-          storagePath: publishedPath,
-          entryUrl: buildEntryUrl(job.userId, job.productKey, job.version),
-          isDefault: true,
-        },
-      });
+      data: {
+        status: 'published',
+        storagePath: publishedPath,
+        entryUrl: buildSharePageUrl(share.token),
+        isDefault: true,
+      },
+    });
 
     await transaction.uploadRecord.update({
       where: { id: jobId },
@@ -534,7 +535,6 @@ export async function createBuildJob(input: BuildJobInput) {
   }
 
   const steps = buildInitialJobSteps();
-  const entryUrl = buildEntryUrl(input.userId, input.productKey, input.version);
 
   const { versionRecord, jobRecord } = await prisma.$transaction(async (transaction) => {
     const versionRecord = await transaction.productVersion.create({
@@ -544,7 +544,7 @@ export async function createBuildJob(input: BuildJobInput) {
         title: input.title || null,
         remark: input.remark || null,
         storagePath: '',
-        entryUrl,
+        entryUrl: '',
         status: 'building',
         isDefault: false,
       },

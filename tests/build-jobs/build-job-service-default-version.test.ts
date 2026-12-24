@@ -102,6 +102,10 @@ vi.mock('@/lib/server/build-job-log-stream', () => ({
   publishBuildJobLogStatus: vi.fn(),
 }));
 
+vi.mock('@/lib/server/share-service', () => ({
+  ensureActiveVersionShare: vi.fn(async () => ({ id: 1, token: 'share-token-1' })),
+}));
+
 vi.mock('@/lib/server/serializers', () => ({
   serializeUploadRecord: vi.fn((record: unknown) => record),
 }));
@@ -275,7 +279,7 @@ describe('build-job-service default version promotion', () => {
     );
   });
 
-  test('stores a preview entry url that includes the owning user id', async () => {
+  test('stores a share entry url for the published version', async () => {
     scheduleBuildJob(7);
 
     await waitUntil(() => {
@@ -286,7 +290,7 @@ describe('build-job-service default version promotion', () => {
       expect.objectContaining({
         where: expect.objectContaining({ id: expect.any(Number) }),
         data: expect.objectContaining({
-          entryUrl: '/prototypes/user-1/crm/v2.0.0/index.html',
+          entryUrl: '/s/share-token-1',
         }),
       }),
     );

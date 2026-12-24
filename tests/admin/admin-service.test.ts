@@ -129,7 +129,7 @@ describe('admin service and audit logs', () => {
               title: null,
               remark: null,
               storagePath: '/tmp',
-              entryUrl: '/prototypes/user-2/crm/v1/index.html',
+              entryUrl: '/s/share-user2-v1',
               status: 'published',
               isDefault: true,
               createdAt: now,

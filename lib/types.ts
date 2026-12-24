@@ -1,3 +1,11 @@
+import type {
+  AnnotationAnchor,
+  AnnotationCategory,
+  AnnotationDeviceMode,
+  AnnotationKind,
+  AnnotationRoleTag,
+  AnnotationStatus,
+} from '@/lib/domain/annotation';
 import type { UserRole } from '@/lib/domain/roles';
 
 export type ApiResponse<T> = {
@@ -12,6 +20,8 @@ export type ProductVersionItem = {
   title: string | null;
   remark: string | null;
   entryUrl: string;
+  shareToken?: string | null;
+  assetUrl?: string | null;
   status: string;
   isDefault: boolean;
   isLatest: boolean;
@@ -131,6 +141,8 @@ export type ProductVersionManifest = {
   title: string | null;
   remark: string | null;
   entryUrl: string;
+  shareToken?: string | null;
+  assetUrl?: string | null;
   createdAt: string;
   isDefault: boolean;
   isLatest: boolean;
@@ -209,4 +221,88 @@ export type AdminAuditLogListResponse = {
   page: number;
   pageSize: number;
   totalPages: number;
+};
+
+export type PrototypeShareInfo = {
+  token: string;
+  shareUrl: string;
+  assetUrl: string;
+  allowComments: boolean;
+  expiresAt: string | null;
+  revokedAt: string | null;
+};
+
+export type AnnotationPermissions = {
+  canEdit: boolean;
+  canDelete: boolean;
+  canResolve: boolean;
+  canToggleKind: boolean;
+};
+
+export type AnnotationReplyItem = {
+  id: string;
+  annotationId: string;
+  content: string;
+  authorName: string;
+  authorAvatar: string | null;
+  authorRoleTag: AnnotationRoleTag | null;
+  isGuest: boolean;
+  isOwner: boolean;
+  createdAt: string;
+  updatedAt: string;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type AnnotationItem = {
+  id: string;
+  number: number;
+  kind: AnnotationKind;
+  category: AnnotationCategory;
+  status: AnnotationStatus;
+  content: string;
+  pagePath: string;
+  elementTag: string;
+  elementText: string | null;
+  anchor: AnnotationAnchor;
+  viewportWidth: number;
+  viewportHeight: number;
+  deviceMode: AnnotationDeviceMode;
+  authorName: string;
+  authorAvatar: string | null;
+  authorRoleTag: AnnotationRoleTag | null;
+  isGuest: boolean;
+  isOwner: boolean;
+  resolvedByName: string | null;
+  resolvedByIsGuest: boolean | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  replies: AnnotationReplyItem[];
+  permissions: AnnotationPermissions;
+};
+
+export type ShareViewerContext = {
+  token: string;
+  shareUrl: string;
+  assetUrl: string;
+  productName: string;
+  version: string;
+  versionTitle: string | null;
+  versionRemark: string | null;
+  allowComments: boolean;
+  viewer: {
+    isAuthenticated: boolean;
+    isOwner: boolean;
+    isAdmin: boolean;
+    canManageShare: boolean;
+    canCreateOwnerNote: boolean;
+    displayName: string | null;
+    avatar: string | null;
+  };
+};
+
+export type ShareAnnotationsResponse = {
+  items: AnnotationItem[];
+  allowComments: boolean;
 };

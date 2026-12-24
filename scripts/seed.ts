@@ -6,6 +6,7 @@ import fse from 'fs-extra';
 import { appConfig } from '@/lib/config';
 import { prisma } from '@/lib/prisma';
 import { hashPassword } from '@/lib/server/password';
+import { ensureActiveVersionShare } from '@/lib/server/share-service';
 import { ensureAppDirectories } from '@/lib/server/fs-utils';
 
 const products = [
@@ -89,13 +90,13 @@ async function main() {
     await fse.ensureDir(publishDir);
     await fs.writeFile(path.join(publishDir, 'index.html'), buildHtml(item), 'utf8');
 
-    await prisma.productVersion.upsert({
+    const versionRecord = await prisma.productVersion.upsert({
       where: { productId_version: { productId: product.id, version: item.version } },
       update: {
         title: item.title,
         remark: item.remark,
         storagePath: publishDir,
-        entryUrl: `/prototypes/${demoUser.id}/${item.productKey}/${item.version}/index.html`,
+        entryUrl: '',
         status: 'published',
         isDefault: item.productKey === 'crm' ? item.version === 'v1.1.0' : true,
       },
@@ -105,11 +106,12 @@ async function main() {
         title: item.title,
         remark: item.remark,
         storagePath: publishDir,
-        entryUrl: `/prototypes/${demoUser.id}/${item.productKey}/${item.version}/index.html`,
+        entryUrl: '',
         status: 'published',
         isDefault: item.productKey === 'crm' ? item.version === 'v1.1.0' : true,
       },
     });
+    await ensureActiveVersionShare(versionRecord.id, demoUser.id);
   }
 
   console.log('Seed completed.');

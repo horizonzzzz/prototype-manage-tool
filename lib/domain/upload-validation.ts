@@ -4,7 +4,7 @@ const ROOT_ABSOLUTE_HTML_REFERENCE = /\b(src|href)=(["'])(\/(?!\/)[^"']+)\2/gi;
 const ROOT_ABSOLUTE_CSS_REFERENCE = /url\(\s*(?:(["'])(\/(?!\/)[^"')]+)\1|(\/(?!\/)[^)"']+))\s*\)/gi;
 
 function isAllowedRootAbsoluteReference(reference: string) {
-  return reference.startsWith('/api/') || reference.startsWith('/prototypes/');
+  return reference.startsWith('/api/');
 }
 
 function toPosixPath(value: string) {

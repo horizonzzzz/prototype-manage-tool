@@ -42,10 +42,11 @@ describe('getManifest', () => {
           version: 'v2.0.0',
           title: null,
           remark: null,
-          entryUrl: '/prototypes/user-1/erp/v2.0.0/index.html',
+          entryUrl: '/s/share-erp',
           status: 'published',
           isDefault: true,
           createdAt: new Date('2026-04-09T08:30:00.000Z'),
+          shares: [{ token: 'share-erp', revokedAt: null, expiresAt: null }],
         },
       ],
     };
@@ -61,10 +62,11 @@ describe('getManifest', () => {
           version: 'v1.0.0',
           title: null,
           remark: null,
-          entryUrl: '/prototypes/user-1/crm/v1.0.0/index.html',
+          entryUrl: '/s/share-crm',
           status: 'published',
           isDefault: true,
           createdAt: new Date('2026-04-08T08:30:00.000Z'),
+          shares: [{ token: 'share-crm', revokedAt: null, expiresAt: null }],
         },
       ],
     };
@@ -94,6 +96,13 @@ describe('getManifest', () => {
         versions: {
           where: { status: 'published' },
           orderBy: { createdAt: 'desc' },
+          include: {
+            shares: {
+              where: { revokedAt: null },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+          },
         },
       },
       orderBy: { createdAt: 'desc' },

@@ -95,6 +95,10 @@ vi.mock('@/lib/server/source-snapshot-service', () => ({
   scheduleSourceSnapshotIndexBuild: scheduleSourceSnapshotIndexBuildMock,
 }));
 
+vi.mock('@/lib/server/share-service', () => ({
+  ensureActiveVersionShare: vi.fn(async () => ({ id: 1, token: 'share-token-1' })),
+}));
+
 vi.mock('@/lib/server/build-job-log-stream', () => ({
   createBuildJobLogStreamResponse: vi.fn(),
   publishBuildJobLogChunk: vi.fn(),
