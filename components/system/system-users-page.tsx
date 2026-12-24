@@ -2,12 +2,22 @@
 
 import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { ChevronLeft, ChevronRight, ScrollText, Search } from 'lucide-react';
+import { ScrollText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import {
+  DataTableCard,
+  DataTableErrorState,
+  DataTableFrame,
+  DataTablePagination,
+  DataTableStatusRow,
+  FilterToolbar,
+  PageHeader,
+  PageShell,
+  SearchInput,
+} from '@/components/patterns';
 import { SystemRoleBadge, SystemUserAvatar } from '@/components/system/system-user-avatar';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Link } from '@/i18n/navigation';
 import type { SystemUserListResponse } from '@/lib/types';
@@ -31,7 +41,7 @@ export function SystemUsersPage({ initialData }: SystemUsersPageProps) {
   const isFirstEffectRef = useRef(true);
 
   useEffect(() => {
-    // Initial server data already covers the first render (page 1, no search).
+    // 服务端首屏数据已覆盖第 1 页且无搜索词的场景。
     if (isFirstEffectRef.current) {
       isFirstEffectRef.current = false;
       return;
@@ -73,143 +83,109 @@ export function SystemUsersPage({ initialData }: SystemUsersPageProps) {
   const isFiltering = search !== deferredSearch;
   const isLoading = loading || isFiltering;
   const hasSearch = Boolean(search.trim());
-  const isPrevDisabled = page <= 1;
-  const isNextDisabled = data.total === 0 || page >= data.totalPages;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('title')}</h2>
-          <p className="text-muted-foreground">{t('description')}</p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/system/audit-logs">
-            <ScrollText />
-            {t('auditLogsButton')}
-          </Link>
-        </Button>
-      </div>
+    <PageShell>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/system/audit-logs">
+              <ScrollText />
+              {t('auditLogsButton')}
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
-        <div className="p-6">
-          <div className="flex items-center pb-4">
-            <div className="relative w-full max-w-sm">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={t('searchPlaceholder')}
-                className="pl-8"
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </div>
-          </div>
-
-          {loadError ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border py-10 text-center">
-              <p className="text-sm text-muted-foreground">{t('loadFailed')}</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => setReloadToken((value) => value + 1)}>
-                {t('retry')}
-              </Button>
-            </div>
-          ) : (
-            <div className="rounded-xl border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('columns.user')}</TableHead>
-                    <TableHead>{t('columns.role')}</TableHead>
-                    <TableHead>{t('columns.products')}</TableHead>
-                    <TableHead>{t('columns.publishedVersions')}</TableHead>
-                    <TableHead>{t('columns.mcpKeys')}</TableHead>
-                    <TableHead>{t('columns.createdAt')}</TableHead>
-                    <TableHead>{t('columns.actions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                        {t('loading')}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {!isLoading && !data.items.length ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                        {hasSearch ? t('emptySearch') : t('empty')}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {!isLoading
-                    ? data.items.map((user) => (
-                        <TableRow key={user.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <SystemUserAvatar name={user.name} email={user.email} image={user.image} />
-                              <div className="min-w-0">
-                                <div className="truncate font-medium">{user.name}</div>
-                                <div className="truncate text-sm text-muted-foreground">{user.email}</div>
-                              </div>
+      <DataTableCard
+        toolbar={
+          <FilterToolbar>
+            <SearchInput
+              placeholder={t('searchPlaceholder')}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+          </FilterToolbar>
+        }
+        footer={
+          !loadError && data.total > 0 ? (
+            <DataTablePagination
+              page={data.page}
+              totalPages={data.totalPages}
+              totalLabel={t('total', { count: data.total })}
+              previousLabel={t('previous')}
+              nextLabel={t('next')}
+              disabled={isLoading}
+              onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPage((current) => current + 1)}
+            />
+          ) : null
+        }
+      >
+        {loadError ? (
+          <DataTableErrorState
+            message={t('loadFailed')}
+            retryLabel={t('retry')}
+            onRetry={() => setReloadToken((value) => value + 1)}
+          />
+        ) : (
+          <DataTableFrame>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('columns.user')}</TableHead>
+                  <TableHead>{t('columns.role')}</TableHead>
+                  <TableHead>{t('columns.products')}</TableHead>
+                  <TableHead>{t('columns.publishedVersions')}</TableHead>
+                  <TableHead>{t('columns.mcpKeys')}</TableHead>
+                  <TableHead>{t('columns.createdAt')}</TableHead>
+                  <TableHead className="text-right">{t('columns.actions')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? <DataTableStatusRow colSpan={7} message={t('loading')} /> : null}
+                {!isLoading && !data.items.length ? (
+                  <DataTableStatusRow colSpan={7} message={hasSearch ? t('emptySearch') : t('empty')} />
+                ) : null}
+                {!isLoading
+                  ? data.items.map((user) => (
+                      <TableRow key={user.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <SystemUserAvatar name={user.name} email={user.email} image={user.image} />
+                            <div className="min-w-0">
+                              <div className="truncate font-medium text-foreground">{user.name}</div>
+                              <div className="truncate text-xs text-muted-foreground">{user.email}</div>
                             </div>
-                          </TableCell>
-                          <TableCell>
-                            <SystemRoleBadge role={user.role} isEnvManaged={user.isEnvManaged} />
-                          </TableCell>
-                          <TableCell>{user.productCount}</TableCell>
-                          <TableCell>{user.publishedVersionCount}</TableCell>
-                          <TableCell>{user.mcpKeyCount}</TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {dayjs(user.createdAt).format('YYYY-MM-DD')}
-                          </TableCell>
-                          <TableCell>
-                            <Button asChild variant="secondary" size="sm">
-                              <Link href={`/system/users/${encodeURIComponent(user.id)}`}>{t('manage')}</Link>
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    : null}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-
-          {!loadError && data.total > 0 ? (
-            <div className="flex items-center justify-end space-x-2 py-4">
-              <div className="flex-1 text-sm text-muted-foreground">{t('total', { count: data.total })}</div>
-              <div className="space-x-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isPrevDisabled || isLoading}
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  {t('previous')}
-                </Button>
-                <div className="inline-flex items-center justify-center px-2 text-sm font-medium">
-                  {data.page} / {data.totalPages}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isNextDisabled || isLoading}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  {t('next')}
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <SystemRoleBadge role={user.role} isEnvManaged={user.isEnvManaged} />
+                        </TableCell>
+                        <TableCell className="tabular-nums">{user.productCount}</TableCell>
+                        <TableCell className="tabular-nums">{user.publishedVersionCount}</TableCell>
+                        <TableCell className="tabular-nums">{user.mcpKeyCount}</TableCell>
+                        <TableCell className="text-muted-foreground tabular-nums">
+                          {dayjs(user.createdAt).format('YYYY-MM-DD')}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild variant="secondary" size="sm">
+                            <Link href={`/system/users/${encodeURIComponent(user.id)}`}>{t('manage')}</Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  : null}
+              </TableBody>
+            </Table>
+          </DataTableFrame>
+        )}
+      </DataTableCard>
+    </PageShell>
   );
 }

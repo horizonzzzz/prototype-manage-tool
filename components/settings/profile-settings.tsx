@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { PageHeader, PageShell } from '@/components/patterns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -126,16 +127,13 @@ export function ProfileSettings({ title, description, initialProfile }: ProfileS
   const avatarFallback = buildAvatarFallback(name, profile.email);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-        <p className="text-muted-foreground">{description}</p>
-      </div>
+    <PageShell>
+      <PageHeader title={title} description={description} />
 
-      <div className="grid gap-6">
-        <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
-          <div>
-            <h3 className="text-lg font-medium">{t('profileTitle')}</h3>
+      <div className="grid gap-5">
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold leading-none tracking-tight">{t('profileTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('profileDescription')}</p>
           </div>
           <div className="flex flex-col gap-4 md:flex-row md:items-center">
@@ -171,13 +169,13 @@ export function ProfileSettings({ title, description, initialProfile }: ProfileS
           </div>
         </section>
 
-        <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
-          <div>
-            <h3 className="text-lg font-medium">{t('securityTitle')}</h3>
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold leading-none tracking-tight">{t('securityTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('securityDescription')}</p>
           </div>
           {profile.passwordManagedByEnv ? (
-            <Alert>
+            <Alert variant="warning">
               <AlertTitle>{t('passwordManagedByEnvTitle')}</AlertTitle>
               <AlertDescription>{t('passwordManagedByEnvDescription')}</AlertDescription>
             </Alert>
@@ -221,14 +219,14 @@ export function ProfileSettings({ title, description, initialProfile }: ProfileS
           )}
         </section>
 
-        <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
-          <div>
-            <h3 className="text-lg font-medium">{t('languageTitle')}</h3>
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold leading-none tracking-tight">{t('languageTitle')}</h2>
             <p className="text-sm text-muted-foreground">{t('languageDescription')}</p>
           </div>
           <LanguageSwitcher />
         </section>
       </div>
-    </div>
+    </PageShell>
   );
 }

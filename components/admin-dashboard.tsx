@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
@@ -13,6 +12,7 @@ import { useActiveBuildJobLog, useHistoryBuildJobLog } from '@/components/admin/
 import { useProductDetailState } from '@/components/admin/hooks/use-product-detail';
 import { UploadVersionDialog } from '@/components/admin/dialogs/upload-version-dialog';
 import { VersionManagementPanel } from '@/components/admin/panels/version-management-panel';
+import { PageHeader, PageShell } from '@/components/patterns';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
@@ -269,16 +269,13 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
 
   return (
     <>
-      <div className="space-y-6">
-        <div className="flex items-center gap-4">
-          <Button type="button" variant="ghost" size="icon" onClick={() => router.push(backHref ?? '/admin')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">{productDetail?.name ?? productKey}</h2>
-            <p className="text-muted-foreground">Key: {productDetail?.key ?? productKey}</p>
-          </div>
-        </div>
+      <PageShell>
+        <PageHeader
+          title={productDetail?.name ?? productKey}
+          description={<span className="font-mono text-xs">Key: {productDetail?.key ?? productKey}</span>}
+          onBack={() => router.push(backHref ?? '/admin')}
+          backLabel={t('backToList')}
+        />
 
         {loadError ? (
           <Alert variant="destructive">
@@ -314,7 +311,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
           onSetDefault={(item) => void requestAction(withScopeUserId(`/api/versions/${item.id}/default`, scopeUserId), t('defaultUpdated'))}
           onUploadVersion={() => setUploadDialogOpen(true)}
         />
-      </div>
+      </PageShell>
 
       <UploadVersionDialog
         open={uploadDialogOpen}

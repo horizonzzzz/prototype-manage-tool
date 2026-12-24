@@ -2,18 +2,18 @@
 
 import { useEffect, useState, type ChangeEvent } from 'react';
 import dayjs from 'dayjs';
-import { ArrowLeft, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 import { AdminProductListPage } from '@/components/admin/pages/admin-product-list-page';
+import { PageHeader, PageShell } from '@/components/patterns';
 import { McpKeysSettings } from '@/components/settings/mcp-keys-settings';
 import { SystemRoleBadge, SystemUserAvatar } from '@/components/system/system-user-avatar';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Link } from '@/i18n/navigation';
 import type { SystemUserDetail } from '@/lib/types';
 import { fetchJson } from '@/lib/ui/api-client';
 import { resolveSettingsErrorTranslationKey } from '@/lib/ui/settings-errors';
@@ -133,50 +133,43 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3">
-          <Button asChild variant="ghost" size="icon" className="mt-0.5">
-            <Link href="/system" aria-label={tSystem('backToUsers')}>
-              <ArrowLeft />
-            </Link>
-          </Button>
-          <SystemUserAvatar name={detail.name} email={detail.email} image={detail.image} className="size-12" />
-          <div className="min-w-0">
-            <h2 className="truncate text-2xl font-bold tracking-tight">{detail.name}</h2>
-            <p className="truncate text-muted-foreground">{t('description', { email: detail.email })}</p>
-            <div className="mt-2">
-              <SystemRoleBadge role={detail.role} isEnvManaged={detail.isEnvManaged} />
-            </div>
+    <PageShell>
+      <PageHeader
+        title={detail.name}
+        description={t('description', { email: detail.email })}
+        backHref="/system"
+        backLabel={tSystem('backToUsers')}
+        leading={<SystemUserAvatar name={detail.name} email={detail.email} image={detail.image} className="size-11" />}
+        meta={<SystemRoleBadge role={detail.role} isEnvManaged={detail.isEnvManaged} />}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="text-xs text-muted-foreground">{t('stats.products')}</div>
+          <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{detail.productCount}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="text-xs text-muted-foreground">{t('stats.publishedVersions')}</div>
+          <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{detail.publishedVersionCount}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="text-xs text-muted-foreground">{t('stats.mcpKeys')}</div>
+          <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">{detail.mcpKeyCount}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="text-xs text-muted-foreground">{t('stats.createdAt')}</div>
+          <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">
+            {dayjs(detail.createdAt).format('YYYY-MM-DD')}
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-sm text-muted-foreground">{t('stats.products')}</div>
-          <div className="mt-1 text-2xl font-semibold">{detail.productCount}</div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-sm text-muted-foreground">{t('stats.publishedVersions')}</div>
-          <div className="mt-1 text-2xl font-semibold">{detail.publishedVersionCount}</div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-sm text-muted-foreground">{t('stats.mcpKeys')}</div>
-          <div className="mt-1 text-2xl font-semibold">{detail.mcpKeyCount}</div>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-sm text-muted-foreground">{t('stats.createdAt')}</div>
-          <div className="mt-1 text-2xl font-semibold">{dayjs(detail.createdAt).format('YYYY-MM-DD')}</div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1 border-b border-border pb-3">
         {TABS.map((tab) => (
           <Button
             key={tab}
             type="button"
-            variant={activeTab === tab ? 'default' : 'outline'}
+            variant={activeTab === tab ? 'default' : 'ghost'}
             size="sm"
             onClick={() => setActiveTab(tab)}
           >
@@ -187,10 +180,10 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
 
       {activeTab === 'profile' ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
+          <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
             <div>
-              <h3 className="text-lg font-medium">{t('profile.title')}</h3>
-              <p className="text-sm text-muted-foreground">{t('profile.description')}</p>
+              <h2 className="text-base font-semibold leading-none tracking-tight">{t('profile.title')}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t('profile.description')}</p>
             </div>
 
             <div className="flex items-center gap-4">
@@ -244,14 +237,14 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
             </div>
           </section>
 
-          <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
+          <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
             <div>
-              <h3 className="text-lg font-medium">{t('password.title')}</h3>
-              <p className="text-sm text-muted-foreground">{t('password.description')}</p>
+              <h2 className="text-base font-semibold leading-none tracking-tight">{t('password.title')}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t('password.description')}</p>
             </div>
 
             {detail.isEnvManaged ? (
-              <Alert>
+              <Alert variant="warning">
                 <AlertTitle>{tSettings('passwordManagedByEnvTitle')}</AlertTitle>
                 <AlertDescription>{tSettings('passwordManagedByEnvDescription')}</AlertDescription>
               </Alert>
@@ -297,6 +290,7 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
           availableProducts={detail.availableProducts}
           mcpEndpointUrl={mcpEndpointUrl}
           scopeUserId={detail.id}
+          embedded
         />
       ) : null}
 
@@ -304,11 +298,12 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
         <AdminProductListPage
           initialProducts={detail.products}
           scopeUserId={detail.id}
+          embedded
           detailHrefBuilder={(productKey: string) =>
             `/system/users/${encodeURIComponent(detail.id)}/products/${encodeURIComponent(productKey)}`
           }
         />
       ) : null}
-    </div>
+    </PageShell>
   );
 }

@@ -1,14 +1,13 @@
 'use client';
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
+import { FilterToolbar, PageHeader, PageShell, SearchInput } from '@/components/patterns';
 import { PreviewEmptyState } from '@/components/preview/preview-empty-state';
 import { PreviewProductCard } from '@/components/preview/preview-product-card';
 import { PreviewViewerDialog } from '@/components/preview/preview-viewer-dialog';
-import { Input } from '@/components/ui/input';
 import { useRouter } from '@/i18n/navigation';
 import type { ManifestProduct, ProductVersionManifest } from '@/lib/types';
 import { copyText, resolvePreviewEntryUrl } from '@/lib/ui/preview-link';
@@ -72,18 +71,16 @@ export function PreviewProductList({ products, selectedProductKey, selectedVersi
 
   return (
     <>
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('title')}</h2>
-          <p className="text-muted-foreground">{t('description')}</p>
-        </div>
+      <PageShell>
+        <PageHeader title={t('title')} description={t('description')} />
 
-        <div className="flex items-center">
-          <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder={t('searchPlaceholder')} className="pl-8" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-        </div>
+        <FilterToolbar>
+          <SearchInput
+            placeholder={t('searchPlaceholder')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </FilterToolbar>
 
         {filteredProducts.length ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -106,7 +103,7 @@ export function PreviewProductList({ products, selectedProductKey, selectedVersi
         ) : (
           <PreviewEmptyState onGoToAdmin={() => router.push('/admin')} />
         )}
-      </div>
+      </PageShell>
 
       <PreviewViewerDialog
         open={viewerState.isOpen}

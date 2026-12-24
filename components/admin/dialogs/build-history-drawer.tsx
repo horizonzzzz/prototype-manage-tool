@@ -61,7 +61,7 @@ export function BuildHistoryDrawer({
 
           {activeJob ? (
             <div className="grid gap-4 xl:grid-cols-[minmax(240px,0.72fr)_minmax(0,1.28fr)]">
-              <div className="rounded-[16px] border border-[color:var(--border)] bg-white p-3">
+              <div className="rounded-xl border border-border bg-card p-3">
                 <BuildJobStepList
                   steps={activeJob.steps}
                   interactive={stepSelectionInteractive}
@@ -79,8 +79,8 @@ export function BuildHistoryDrawer({
               </TerminalShell>
             </div>
           ) : (
-            <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-[16px] border border-dashed border-[color:var(--border)] bg-slate-50/70 px-6 text-center text-sm text-slate-500">
-              <AlertCircle className="size-5 text-slate-400" />
+            <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/30 px-6 text-center text-sm text-muted-foreground">
+              <AlertCircle className="size-5 text-muted-foreground" />
               {versionLabel ? t('noHistoryForVersion') : t('noHistory')}
             </div>
           )}

@@ -8,6 +8,7 @@ import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DataTableCard, DataTableFrame, DataTableStatusRow, PageHeader, PageShell } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -32,6 +33,7 @@ type McpKeysSettingsProps = {
   availableProducts: AvailableProduct[];
   mcpEndpointUrl: string;
   scopeUserId?: string;
+  embedded?: boolean;
 };
 
 const EXPIRATION_OPTIONS = ['7d', '30d', '90d', '1y', 'permanent'] as const;
@@ -221,6 +223,7 @@ export function McpKeysSettings({
   availableProducts,
   mcpEndpointUrl,
   scopeUserId,
+  embedded = false,
 }: McpKeysSettingsProps) {
   const t = useTranslations('mcp');
   const tCommon = useTranslations('common');
@@ -323,32 +326,32 @@ export function McpKeysSettings({
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-          <p className="text-muted-foreground">{description}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label={t('helpOpen')}
-            title={t('helpOpen')}
-            onClick={() => setHelpDialogOpen(true)}
-          >
-            <CircleHelp className="h-4 w-4" />
-          </Button>
-          <Button type="button" onClick={() => setCreateDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('mcpCreate')}
-          </Button>
-        </div>
-      </div>
+  const actionButtons = (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        aria-label={t('helpOpen')}
+        title={t('helpOpen')}
+        onClick={() => setHelpDialogOpen(true)}
+      >
+        <CircleHelp />
+      </Button>
+      <Button type="button" onClick={() => setCreateDialogOpen(true)}>
+        <Plus />
+        {t('mcpCreate')}
+      </Button>
+    </>
+  );
 
-      <div className="rounded-md border">
+  const keysTableCard = (
+    <DataTableCard
+      title={embedded ? title : undefined}
+      description={embedded ? description : undefined}
+      action={embedded ? actionButtons : undefined}
+    >
+      <DataTableFrame>
         <Table>
           <TableHeader>
             <TableRow>
@@ -362,20 +365,16 @@ export function McpKeysSettings({
           </TableHeader>
           <TableBody>
             {keys.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="h-24 text-center text-sm text-muted-foreground">
-                  {t('mcpEmpty')}
-                </TableCell>
-              </TableRow>
+              <DataTableStatusRow colSpan={6} message={t('mcpEmpty')} />
             ) : (
               keys.map((key) => (
                 <TableRow key={key.id}>
-                  <TableCell className="font-medium">{key.name}</TableCell>
+                  <TableCell className="font-medium text-foreground">{key.name}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <code className="rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm">{key.tokenPreview}</code>
-                      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => void copyToken(key.token)}>
-                        <Copy className="h-3.5 w-3.5" />
+                      <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{key.tokenPreview}</code>
+                      <Button type="button" variant="ghost" size="icon-xs" onClick={() => void copyToken(key.token)}>
+                        <Copy />
                       </Button>
                     </div>
                   </TableCell>
@@ -388,19 +387,19 @@ export function McpKeysSettings({
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-muted-foreground tabular-nums">
                     {key.expiresAt ? dayjs(key.expiresAt).format('YYYY-MM-DD') : t('mcpPermanent')}
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{dayjs(key.createdAt).format('YYYY-MM-DD')}</TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">{dayjs(key.createdAt).format('YYYY-MM-DD')}</TableCell>
                   <TableCell className="text-right">
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      size="icon-sm"
+                      className="text-destructive hover:bg-destructive-muted hover:text-destructive"
                       onClick={() => setDeleteTarget(key)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -408,7 +407,14 @@ export function McpKeysSettings({
             )}
           </TableBody>
         </Table>
-      </div>
+      </DataTableFrame>
+    </DataTableCard>
+  );
+
+  return (
+    <PageShell>
+      {!embedded ? <PageHeader title={title} description={description} actions={actionButtons} /> : null}
+      {keysTableCard}
 
       <Dialog
         open={createDialogOpen}
@@ -590,6 +596,6 @@ export function McpKeysSettings({
         pending={deleting}
         onConfirm={() => void deleteKey()}
       />
-    </div>
+    </PageShell>
   );
 }

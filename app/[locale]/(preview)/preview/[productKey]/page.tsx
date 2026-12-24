@@ -36,9 +36,9 @@ export default async function PreviewProductRoutePage({ params, searchParams }: 
 
   if (!manifest.resolved.productKey || manifest.resolved.productKey !== productKey) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center bg-slate-50 text-center">
-        <h2 className="text-2xl font-bold text-slate-800">{t('title')}</h2>
-        <p className="mt-2 text-slate-500">{t('description', { productKey })}</p>
+      <div className="flex min-h-[70vh] flex-col items-center justify-center bg-background text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t('title')}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t('description', { productKey })}</p>
         <Button asChild className="mt-6">
           <Link href="/preview">{t('back')}</Link>
         </Button>

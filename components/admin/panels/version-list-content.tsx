@@ -4,6 +4,7 @@ import React from 'react';
 import { CheckCircle2, CircleDashed, Download, MoreHorizontal, Power, PowerOff, Star, TerminalSquare, Trash2, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import { DataTableFrame, DataTableStatusRow } from '@/components/patterns/data-table-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -18,8 +19,8 @@ function VersionStatusBadge({ status }: { status: string }) {
 
   if (status === 'published') {
     return (
-      <Badge variant="outline" className="border-green-200 bg-green-50 text-green-700">
-        <CheckCircle2 className="mr-1 h-3 w-3" />
+      <Badge variant="success">
+        <CheckCircle2 />
         {label}
       </Badge>
     );
@@ -27,8 +28,8 @@ function VersionStatusBadge({ status }: { status: string }) {
 
   if (status === 'failed') {
     return (
-      <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">
-        <XCircle className="mr-1 h-3 w-3" />
+      <Badge variant="destructive">
+        <XCircle />
         {label}
       </Badge>
     );
@@ -36,16 +37,16 @@ function VersionStatusBadge({ status }: { status: string }) {
 
   if (status === 'offline') {
     return (
-      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
-        <PowerOff className="mr-1 h-3 w-3" />
+      <Badge variant="secondary">
+        <PowerOff />
         {label}
       </Badge>
     );
   }
 
   return (
-    <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-      <CircleDashed className="mr-1 h-3 w-3 animate-spin" />
+    <Badge variant="info">
+      <CircleDashed className="animate-spin" />
       {label}
     </Badge>
   );
@@ -71,41 +72,39 @@ export function VersionListContent({
   const t = useTranslations('admin.versionList');
 
   return (
-    <div className="overflow-hidden rounded-[16px] border border-[color:var(--border)]">
+    <DataTableFrame scrollable={false}>
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[18%] px-3">{t('columns.version')}</TableHead>
-            <TableHead className="w-[16%] px-3">{t('columns.status')}</TableHead>
-            <TableHead className="px-3">{t('columns.description')}</TableHead>
-            <TableHead className="w-[16%] px-3">{t('columns.createdAt')}</TableHead>
-            <TableHead className="w-[16%] px-3">{t('columns.actions')}</TableHead>
+            <TableHead className="w-[18%]">{t('columns.version')}</TableHead>
+            <TableHead className="w-[16%]">{t('columns.status')}</TableHead>
+            <TableHead>{t('columns.description')}</TableHead>
+            <TableHead className="w-[18%]">{t('columns.createdAt')}</TableHead>
+            <TableHead className="w-[12%] text-right">{t('columns.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {versions.length ? (
             versions.map((item) => (
               <TableRow key={item.id}>
-                <TableCell className="px-3 py-4">
+                <TableCell className="py-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[13px] font-semibold text-slate-800">{item.version}</span>
-                    {item.isDefault ? (
-                      <Badge variant="secondary" className="bg-sky-100 text-sky-700 hover:bg-sky-100">
-                        {t('default')}
-                      </Badge>
-                    ) : null}
+                    <span className="font-mono text-xs font-semibold text-foreground">{item.version}</span>
+                    {item.isDefault ? <Badge variant="info">{t('default')}</Badge> : null}
                   </div>
                 </TableCell>
-                <TableCell className="px-3 py-4">
+                <TableCell className="py-3.5">
                   <VersionStatusBadge status={item.status} />
                 </TableCell>
-                <TableCell className="px-3 py-4 text-muted-foreground">{item.remark || item.title || t('notAvailable')}</TableCell>
-                <TableCell className="px-3 py-4 text-muted-foreground">{formatDateTime(item.createdAt)}</TableCell>
-                <TableCell className="px-3 py-4">
-                  <div className="flex items-center gap-1">
+                <TableCell className="truncate py-3.5 text-muted-foreground">
+                  {item.remark || item.title || t('notAvailable')}
+                </TableCell>
+                <TableCell className="py-3.5 text-muted-foreground tabular-nums">{formatDateTime(item.createdAt)}</TableCell>
+                <TableCell className="py-3.5 text-right">
+                  <div className="inline-flex items-center gap-1">
                     <Button
                       type="button"
-                      size="icon"
+                      size="icon-sm"
                       variant="ghost"
                       onClick={() => onHistory(item)}
                       title={t('history')}
@@ -115,28 +114,28 @@ export function VersionListContent({
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" aria-label={t('moreActions', { version: item.version })}>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label={t('moreActions', { version: item.version })}>
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled={!item.downloadable} onSelect={() => onDownload(item)}>
-                          <Download />
+                          <Download className="mr-2 size-4" />
                           {t('download')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={!isVersionActionEnabled('setDefault', item)}
                           onSelect={() => onSetDefault(item)}
                         >
-                          <Star />
+                          <Star className="mr-2 size-4" />
                           {t('setDefault')}
                         </DropdownMenuItem>
                         <DropdownMenuItem disabled={!isVersionActionEnabled('offline', item)} onSelect={() => onOffline(item)}>
-                          <Power />
+                          <Power className="mr-2 size-4" />
                           {t('offline')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-red-600" onSelect={() => onDelete(item)}>
-                          <Trash2 />
+                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(item)}>
+                          <Trash2 className="mr-2 size-4" />
                           {t('delete')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -146,14 +145,10 @@ export function VersionListContent({
               </TableRow>
             ))
           ) : (
-            <TableRow>
-              <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                {t('empty')}
-              </TableCell>
-            </TableRow>
+            <DataTableStatusRow colSpan={5} message={t('empty')} />
           )}
         </TableBody>
       </Table>
-    </div>
+    </DataTableFrame>
   );
 }

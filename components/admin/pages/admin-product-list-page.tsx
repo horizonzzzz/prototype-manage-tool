@@ -21,10 +21,11 @@ const PAGE_SIZE = 10;
 interface AdminProductListPageProps {
   initialProducts: ProductListItem[];
   scopeUserId?: string;
+  embedded?: boolean;
   detailHrefBuilder?: (productKey: string) => string;
 }
 
-export function AdminProductListPage({ initialProducts, scopeUserId, detailHrefBuilder }: AdminProductListPageProps) {
+export function AdminProductListPage({ initialProducts, scopeUserId, embedded = false, detailHrefBuilder }: AdminProductListPageProps) {
   const t = useTranslations('admin.productListPage');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
@@ -102,6 +103,7 @@ export function AdminProductListPage({ initialProducts, scopeUserId, detailHrefB
       <AdminProductList
         products={paginatedProducts.items}
         search={search}
+        embedded={embedded}
         onSearchChange={setSearch}
         loading={isFiltering}
         page={paginatedProducts.page}

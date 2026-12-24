@@ -1,13 +1,23 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import {
+  DataTableCard,
+  DataTableErrorState,
+  DataTableFrame,
+  DataTablePagination,
+  DataTableStatusRow,
+  FilterToolbar,
+  PageHeader,
+  PageShell,
+} from '@/components/patterns';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Link } from '@/i18n/navigation';
 import type { AdminAuditLogListResponse } from '@/lib/types';
 import { fetchJson } from '@/lib/ui/api-client';
 import { formatDateTime } from '@/lib/ui/format';
@@ -39,7 +49,7 @@ export function SystemAuditLogsPage({ initialData }: SystemAuditLogsPageProps) {
   const isFirstEffectRef = useRef(true);
 
   useEffect(() => {
-    // Initial server data already covers the first render (page 1, no filters).
+    // 服务端首屏数据已覆盖第 1 页且无筛选条件的场景。
     if (isFirstEffectRef.current) {
       isFirstEffectRef.current = false;
       return;
@@ -95,146 +105,119 @@ export function SystemAuditLogsPage({ initialData }: SystemAuditLogsPageProps) {
     setFilters(EMPTY_FILTERS);
   }
 
-  const isPrevDisabled = page <= 1;
-  const isNextDisabled = data.total === 0 || page >= data.totalPages;
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div>
-          <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
-            <Link href="/system">
-              <ArrowLeft />
-              {tSystem('backToUsers')}
-            </Link>
-          </Button>
-          <h2 className="text-2xl font-bold tracking-tight">{t('title')}</h2>
-          <p className="text-muted-foreground">{t('description')}</p>
-        </div>
-      </div>
+    <PageShell>
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        backHref="/system"
+        backLabel={tSystem('backToUsers')}
+      />
 
-      <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
-        <div className="p-6">
-
-          <div className="flex flex-col gap-3 pb-4 md:flex-row md:items-center">
+      <DataTableCard
+        toolbar={
+          <FilterToolbar
+            actions={
+              <>
+                <Button type="button" onClick={applyFilters} disabled={loading}>
+                  {t('applyFilters')}
+                </Button>
+                <Button type="button" variant="outline" onClick={resetFilters} disabled={loading}>
+                  <RotateCcw />
+                  {t('resetFilters')}
+                </Button>
+              </>
+            }
+          >
             <Input
               placeholder={t('filterActionPlaceholder')}
               value={actionInput}
               onChange={(event) => setActionInput(event.target.value)}
-              className="md:max-w-xs"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  applyFilters();
+                }
+              }}
+              className="sm:max-w-xs"
             />
             <Input
               placeholder={t('filterTargetUserPlaceholder')}
               value={targetUserInput}
               onChange={(event) => setTargetUserInput(event.target.value)}
-              className="md:max-w-xs"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  applyFilters();
+                }
+              }}
+              className="sm:max-w-xs"
             />
-            <div className="flex items-center gap-2">
-              <Button type="button" onClick={applyFilters} disabled={loading}>
-                {t('applyFilters')}
-              </Button>
-              <Button type="button" variant="outline" onClick={resetFilters} disabled={loading}>
-                <RotateCcw />
-                {t('resetFilters')}
-              </Button>
-            </div>
-          </div>
-
-          {loadError ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border py-10 text-center">
-              <p className="text-sm text-muted-foreground">{t('loadFailed')}</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => setReloadToken((value) => value + 1)}>
-                {tSystem('usersPage.retry')}
-              </Button>
-            </div>
-          ) : (
-            <div className="rounded-xl border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('columns.time')}</TableHead>
-                    <TableHead>{t('columns.actor')}</TableHead>
-                    <TableHead>{t('columns.action')}</TableHead>
-                    <TableHead>{t('columns.target')}</TableHead>
-                    <TableHead>{t('columns.summary')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                        {t('loading')}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {!loading && !data.items.length ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                        {t('empty')}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {!loading
-                    ? data.items.map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell className="whitespace-nowrap text-muted-foreground">
-                            {formatDateTime(item.createdAt)}
-                          </TableCell>
-                          <TableCell>
-                            <div className="min-w-0">
-                              <div className="truncate font-medium">{item.actorName}</div>
-                              <div className="truncate text-sm text-muted-foreground">{item.actorEmail}</div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex rounded-full border bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                              {item.action}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {[item.targetType, item.targetId ?? item.targetUserId].filter(Boolean).join(' · ') || '—'}
-                          </TableCell>
-                          <TableCell>{item.summary}</TableCell>
-                        </TableRow>
-                      ))
-                    : null}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-
-          {!loadError && data.total > 0 ? (
-            <div className="flex items-center justify-end space-x-2 py-4">
-              <div className="flex-1 text-sm text-muted-foreground">{t('total', { count: data.total })}</div>
-              <div className="space-x-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isPrevDisabled || loading}
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  {t('previous')}
-                </Button>
-                <div className="inline-flex items-center justify-center px-2 text-sm font-medium">
-                  {data.page} / {data.totalPages}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isNextDisabled || loading}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  {t('next')}
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
+          </FilterToolbar>
+        }
+        footer={
+          !loadError && data.total > 0 ? (
+            <DataTablePagination
+              page={data.page}
+              totalPages={data.totalPages}
+              totalLabel={t('total', { count: data.total })}
+              previousLabel={t('previous')}
+              nextLabel={t('next')}
+              disabled={loading}
+              onPrevious={() => setPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPage((current) => current + 1)}
+            />
+          ) : null
+        }
+      >
+        {loadError ? (
+          <DataTableErrorState
+            message={t('loadFailed')}
+            retryLabel={tSystem('usersPage.retry')}
+            onRetry={() => setReloadToken((value) => value + 1)}
+          />
+        ) : (
+          <DataTableFrame>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('columns.time')}</TableHead>
+                  <TableHead>{t('columns.actor')}</TableHead>
+                  <TableHead>{t('columns.action')}</TableHead>
+                  <TableHead>{t('columns.target')}</TableHead>
+                  <TableHead>{t('columns.summary')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? <DataTableStatusRow colSpan={5} message={t('loading')} /> : null}
+                {!loading && !data.items.length ? <DataTableStatusRow colSpan={5} message={t('empty')} /> : null}
+                {!loading
+                  ? data.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                          {formatDateTime(item.createdAt)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-foreground">{item.actorName}</div>
+                            <div className="truncate text-xs text-muted-foreground">{item.actorEmail}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-mono font-normal">
+                            {item.action}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {[item.targetType, item.targetId ?? item.targetUserId].filter(Boolean).join(' · ') || '—'}
+                        </TableCell>
+                        <TableCell>{item.summary}</TableCell>
+                      </TableRow>
+                    ))
+                  : null}
+              </TableBody>
+            </Table>
+          </DataTableFrame>
+        )}
+      </DataTableCard>
+    </PageShell>
   );
 }

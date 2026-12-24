@@ -22,10 +22,8 @@ type PreviewViewerDialogProps = {
 
 const deviceShellClasses: Record<PreviewDevice, string> = {
   desktop: 'w-full h-full rounded-none border-0',
-  tablet:
-    'w-[768px] h-[1024px] border-8 border-slate-800 rounded-3xl shadow-2xl overflow-hidden',
-  mobile:
-    'w-[375px] h-[812px] border-[12px] border-slate-800 rounded-[3rem] shadow-2xl overflow-hidden',
+  tablet: 'w-[768px] h-[1024px] overflow-hidden rounded-3xl border-8 border-foreground/85 shadow-2xl',
+  mobile: 'w-[375px] h-[812px] overflow-hidden rounded-[3rem] border-[12px] border-foreground/85 shadow-2xl',
 };
 
 export function PreviewViewerDialog({
@@ -57,28 +55,27 @@ export function PreviewViewerDialog({
         <DialogDescription className="sr-only">
           {version ? t('descriptionWithVersion', { title, version: version.version }) : t('description')}
         </DialogDescription>
-        <div className="flex h-full w-full flex-col bg-slate-100 overflow-hidden">
-          <div className="flex h-14 items-center justify-between border-b bg-white px-4 shadow-sm shrink-0 z-10">
+        <div className="flex h-full w-full flex-col overflow-hidden bg-muted/40">
+          <div className="z-10 flex h-14 shrink-0 items-center justify-between border-b border-border bg-background px-4">
             <div className="flex min-w-0 items-center gap-3">
-              <Button type="button" variant="ghost" size="icon" onClick={() => onOpenChange(false)}>
+              <Button type="button" variant="ghost" size="icon-sm" onClick={() => onOpenChange(false)}>
                 <X />
                 <span className="sr-only">{t('close')}</span>
               </Button>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-slate-900">{title}</div>
-                <div className="truncate text-xs text-slate-500">
+                <div className="truncate text-sm font-semibold text-foreground">{title}</div>
+                <div className="truncate font-mono text-xs text-muted-foreground">
                   {version ? t('versionLabel', { version: version.version }) : t('noVersion')}
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+              <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/60 p-0.5">
                 <Button
                   type="button"
                   variant={device === 'desktop' ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8"
+                  size="icon-sm"
                   onClick={() => setDevice('desktop')}
                 >
                   <Monitor />
@@ -87,8 +84,7 @@ export function PreviewViewerDialog({
                 <Button
                   type="button"
                   variant={device === 'tablet' ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8"
+                  size="icon-sm"
                   onClick={() => setDevice('tablet')}
                 >
                   <Tablet />
@@ -97,8 +93,7 @@ export function PreviewViewerDialog({
                 <Button
                   type="button"
                   variant={device === 'mobile' ? 'secondary' : 'ghost'}
-                  size="icon"
-                  className="h-8 w-8"
+                  size="icon-sm"
                   onClick={() => setDevice('mobile')}
                 >
                   <Smartphone />
@@ -113,7 +108,7 @@ export function PreviewViewerDialog({
             </div>
           </div>
 
-          <div className="flex flex-1 items-center justify-center overflow-auto p-4 md:p-8 bg-slate-100/50 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]">
+          <div className="flex flex-1 items-center justify-center overflow-auto bg-muted/40 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px] p-4 md:p-8">
             <div className={cn('relative shrink-0 overflow-hidden', deviceShellClasses[device])}>
               {targetUrl ? (
                 <iframe
@@ -123,7 +118,7 @@ export function PreviewViewerDialog({
                   className="size-full bg-white"
                 />
               ) : (
-                <div className="flex h-full items-center justify-center bg-white p-8 text-center text-sm text-slate-500">
+                <div className="flex h-full items-center justify-center bg-card p-8 text-center text-sm text-muted-foreground">
                   {t('missingEntry')}
                 </div>
               )}
