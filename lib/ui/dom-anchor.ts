@@ -346,7 +346,10 @@ export function isElementVisible(element: Element, win?: Window | null): boolean
   }
 
   if (typeof element.hasAttribute === 'function' && element.hasAttribute('hidden')) return false;
-  if (typeof element.hasAttribute !== 'function' && element.getAttribute?.('hidden') !== null) return false;
+  if (typeof element.hasAttribute !== 'function') {
+    const hiddenAttr = element.getAttribute?.('hidden');
+    if (hiddenAttr !== null && hiddenAttr !== undefined) return false;
+  }
 
   const ownerDoc = element.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
   const winRef = win ?? ownerDoc?.defaultView ?? (typeof window !== 'undefined' ? window : null);
@@ -387,7 +390,7 @@ function ancestorMatchesHint(ancestor: Element, hint: string): boolean {
   const text = collapseWhitespace(ancestor.textContent);
 
   return parts.every(
-    (part) => part === role || part === aria || text.includes(part) || part.includes(text),
+    (part) => part === role || part === aria || (text.length > 0 && (text.includes(part) || part.includes(text))),
   );
 }
 
