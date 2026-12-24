@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { AdminProductListPage } from '@/components/admin/pages/admin-product-list-page';
 import { McpKeysSettings } from '@/components/settings/mcp-keys-settings';
 import { SystemRoleBadge, SystemUserAvatar } from '@/components/system/system-user-avatar';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -250,10 +251,10 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
             </div>
 
             {detail.isEnvManaged ? (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-700">
-                <div className="font-medium">{tSettings('passwordManagedByEnvTitle')}</div>
-                <div className="mt-1 text-sm">{tSettings('passwordManagedByEnvDescription')}</div>
-              </div>
+              <Alert>
+                <AlertTitle>{tSettings('passwordManagedByEnvTitle')}</AlertTitle>
+                <AlertDescription>{tSettings('passwordManagedByEnvDescription')}</AlertDescription>
+              </Alert>
             ) : (
               <>
                 <div className="grid gap-2">

@@ -10,10 +10,11 @@ Prototype Manage Tool is a self-hosted platform for publishing static frontend p
 The application now uses Auth.js email/password authentication.
 All admin, preview, product, version, and build-job data is user-owned and isolated by account.
 
-There are two primary user-facing surfaces:
+There are three primary user-facing surfaces:
 
 - `/preview`: browse published prototypes and switch product/version
 - `/admin`: create products, upload source archives, monitor build jobs, publish versions, set defaults, take versions offline, delete products or versions
+- `/system`: admin-only system management surface for user listing, profile updates, password resets (excluding env-managed admin), MCP key management, scoped prototype management, and audit logs
 
 There is also a remote MCP surface:
 
@@ -74,8 +75,8 @@ Prisma CLI datasource resolution now also depends on `prisma.config.ts`, and run
 
 When investigating behavior, start here:
 
-- [instrumentation.ts](/D:/Work/prototype-manage-tool/instrumentation.ts)
-  Starts the process-level source-index backfill loop for published snapshots on Node.js server boot.
+- `instrumentation.ts`
+  Bootstraps the optional env-managed admin account and starts the process-level source-index backfill loop for published snapshots on Node.js server boot.
 - [proxy.ts](/D:/Work/prototype-manage-tool/proxy.ts)
   Owns locale negotiation and route matching for internationalized pages.
 - [i18n/routing.ts](/D:/Work/prototype-manage-tool/i18n/routing.ts)
@@ -124,7 +125,8 @@ Prisma CLI datasource configuration lives in [prisma.config.ts](/D:/Work/prototy
 
 Main models:
 
-- `User`: Auth.js account owner for all application data
+- `User`: Auth.js account owner for all application data, including `role` (`user` | `admin`)
+- `AdminAuditLog`: audit trail of admin mutations across user accounts, MCP keys, and scoped prototypes
 - `Product`: stable product identity keyed by `key`
 - `ProductVersion`: version metadata, publish status, default flag, storage location, preview entry URL
 - `SourceSnapshot`: persisted source tree for a published version
@@ -248,6 +250,9 @@ Important env vars:
 
 - `APP_URL`
 - `AUTH_SECRET`
+- `ADMIN_EMAIL` (optional env-managed admin email)
+- `ADMIN_PASSWORD_HASH` (recommended `salt:hash` from `pnpm admin:hash-password`; env is the single source of truth for the admin password)
+- `ADMIN_PASSWORD` (optional plaintext fallback for local development)
 - `DATA_DIR`
 - `DATABASE_URL`
 - `UPLOAD_MAX_MB`
@@ -267,6 +272,15 @@ Resolved directories:
 - `data/source-snapshots`
 
 Bootstrap behavior lives in [lib/server/fs-utils.ts](/D:/Work/prototype-manage-tool/lib/server/fs-utils.ts).
+
+## System Management and Admin Scoping
+
+- Environment variables (`ADMIN_EMAIL` plus `ADMIN_PASSWORD_HASH` or `ADMIN_PASSWORD`) bootstrap and maintain the single env-managed admin account via `lib/server/admin-bootstrap.ts` and `scripts/bootstrap-admin.ts`.
+- Password changes via `/api/settings/password` and `/api/system/users/[userId]/password` are blocked for the env-managed admin email (`password_managed_by_env`).
+- Admin-only pages live under `app/[locale]/(workspace)/system/` and are guarded by `requireAdminPage(locale)`.
+- Admin-only APIs live under `app/api/system/` and are guarded by `requireAdminApiUser()`.
+- Existing user-scoped API routes accept `?asUserId=<userId>` (and `asUserId` FormData field on uploads) via `resolveApiAccessScope()` in `lib/server/access-scope.ts`: non-admins receive `403`, missing targets return `404`, and impersonated mutations write to `AdminAuditLog`.
+- Admin UI surfaces reuse `AdminProductListPage`, `AdminDashboard`, and `McpKeysSettings` with optional `scopeUserId`, `detailHrefBuilder`, and `backHref` props.
 
 ## Testing Guidance
 
@@ -350,3 +364,21 @@ These are not implemented right now, so do not assume they exist:
 - semantic source understanding beyond the current source-index-backed MCP summaries, component/type lookup, and contextual usage graph
 - exposing unpublished or draft versions over MCP
 - migration-driven deployment as the primary workflow
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
