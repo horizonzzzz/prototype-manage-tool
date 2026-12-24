@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { fail } from '@/lib/api';
-import { getApiUser } from '@/lib/server/api-auth';
+import { resolveApiAccessScope } from '@/lib/server/access-scope';
 import { getVersionSourceArchive } from '@/lib/server/upload-service';
 
 type Context = {
@@ -18,15 +18,15 @@ function buildContentDisposition(fileName: string) {
   return `attachment; filename="${safeFileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
-export async function GET(_: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   try {
-    const user = await getApiUser();
-    if (!user?.id) {
-      return fail('Unauthorized', 401);
+    const { scope, response } = await resolveApiAccessScope(request);
+    if (response || !scope) {
+      return response ?? fail('Unauthorized', 401);
     }
 
     const { id } = await context.params;
-    const sourceArchive = await getVersionSourceArchive(user.id, Number(id));
+    const sourceArchive = await getVersionSourceArchive(scope.targetUserId, Number(id));
 
     if (!sourceArchive) {
       return fail('Original zip unavailable', 404);

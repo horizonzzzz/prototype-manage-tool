@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import { fail, ok } from '@/lib/api';
-import { getApiUser } from '@/lib/server/api-auth';
+import { resolveApiAccessScope } from '@/lib/server/access-scope';
+import { recordAdminAuditLog } from '@/lib/server/admin-audit-log-service';
 import { prisma } from '@/lib/prisma';
 import { serializeProductListItem } from '@/lib/server/serializers';
 
@@ -11,14 +12,14 @@ const createProductSchema = z.object({
   description: z.string().optional(),
 });
 
-export async function GET() {
-  const user = await getApiUser();
-  if (!user?.id) {
-    return fail('Unauthorized', 401);
+export async function GET(request?: Request) {
+  const { scope, response } = await resolveApiAccessScope(request ?? new Request('http://localhost'));
+  if (response || !scope) {
+    return response ?? fail('Unauthorized', 401);
   }
 
   const products = await prisma.product.findMany({
-    where: { ownerId: user.id },
+    where: { ownerId: scope.targetUserId },
     include: { versions: true },
     orderBy: { createdAt: 'desc' },
   });
@@ -28,21 +29,33 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await getApiUser();
-    if (!user?.id) {
-      return fail('Unauthorized', 401);
+    const { scope, response } = await resolveApiAccessScope(request);
+    if (response || !scope) {
+      return response ?? fail('Unauthorized', 401);
     }
 
     const parsed = createProductSchema.parse(await request.json());
     const product = await prisma.product.create({
       data: {
-        ownerId: user.id,
+        ownerId: scope.targetUserId,
         key: parsed.key,
         name: parsed.name,
         description: parsed.description || null,
       },
       include: { versions: true },
     });
+
+    if (scope.isImpersonating) {
+      await recordAdminAuditLog({
+        actorId: scope.actorId,
+        targetUserId: scope.targetUserId,
+        action: 'product.create',
+        targetType: 'product',
+        targetId: String(product.id),
+        summary: `Created product ${product.key}`,
+        metadata: { productKey: product.key },
+      });
+    }
 
     return ok(serializeProductListItem(product), '产品创建成功');
   } catch (error) {
