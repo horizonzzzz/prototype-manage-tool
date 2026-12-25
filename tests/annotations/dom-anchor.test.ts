@@ -354,6 +354,41 @@ describe('isVolatileClassName', () => {
     expect(isVolatileClassName('text-sm')).toBe(true);
   });
 
+  it('rejects bare Tailwind utility tokens without hyphen', () => {
+    for (const token of [
+      'flex',
+      'inline-flex',
+      'grid',
+      'inline-grid',
+      'block',
+      'inline-block',
+      'inline',
+      'hidden',
+      'relative',
+      'absolute',
+      'fixed',
+      'sticky',
+      'static',
+      'border',
+      'rounded',
+      'shadow',
+      'truncate',
+      'uppercase',
+      'lowercase',
+      'capitalize',
+      'underline',
+      'italic',
+      'sr-only',
+      'container',
+      'contents',
+      'visible',
+      'invisible',
+    ]) {
+      expect(isVolatileClassName(token)).toBe(true);
+    }
+    expect(isVolatileClassName('btn flex primary')).toBe(true);
+  });
+
   it('keeps semantic class names', () => {
     expect(isVolatileClassName('btn')).toBe(false);
     expect(isVolatileClassName('card-primary')).toBe(false);
@@ -441,6 +476,19 @@ describe('buildCssSelector', () => {
     const selectorC = buildCssSelector(asElement(buttonC), asDocument(doc));
     expect(selectorC).toContain(':nth-of-type(2)');
     expect(doc.querySelectorAll(selectorC)).toHaveLength(1);
+  });
+
+  it('skips bare utility classes when building a path', () => {
+    const doc = new MockDocument();
+    const wrapper = new MockElement('div', doc, { classes: 'card' });
+    doc.body.appendChild(wrapper);
+    const target = new MockElement('button', doc, { classes: 'action-btn flex hidden' });
+    wrapper.appendChild(target);
+
+    const selector = buildCssSelector(asElement(target), asDocument(doc));
+    expect(selector).toContain('.action-btn');
+    expect(selector).not.toContain('.flex');
+    expect(selector).not.toContain('.hidden');
   });
 });
 
@@ -676,6 +724,136 @@ describe('resolveElementAnchor', () => {
     const doc = new MockDocument();
     const result = resolveElementAnchor(baseAnchor({ cssSelector: '.ghost' }), asDocument(doc));
     expect(result).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+  });
+
+  it('rejects CSS unique hits with conflicting text, role or aria-label', () => {
+    const doc = new MockDocument();
+    const deleteButton = new MockElement('button', doc, {
+      classes: 'delete-btn',
+      attrs: { role: 'button', 'aria-label': 'Delete' },
+      text: '删除',
+    });
+    doc.body.appendChild(deleteButton);
+
+    const textConflict = resolveElementAnchor(
+      baseAnchor({
+        cssSelector: '.delete-btn',
+        textSnippet: '保存',
+      }),
+      asDocument(doc),
+    );
+    expect(textConflict).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+
+    const roleConflict = resolveElementAnchor(
+      baseAnchor({
+        cssSelector: '.delete-btn',
+        role: 'link',
+      }),
+      asDocument(doc),
+    );
+    expect(roleConflict).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+
+    const ariaConflict = resolveElementAnchor(
+      baseAnchor({
+        cssSelector: '.delete-btn',
+        ariaLabel: 'Save',
+      }),
+      asDocument(doc),
+    );
+    expect(ariaConflict).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+  });
+
+  it('falls through from a conflicting CSS hit to the semantically correct element', () => {
+    const doc = new MockDocument();
+    const deleteButton = new MockElement('button', doc, {
+      classes: 'delete-btn',
+      attrs: { role: 'button' },
+      text: '删除',
+    });
+    const saveButton = new MockElement('button', doc, {
+      attrs: { role: 'button' },
+      text: '保存',
+    });
+    doc.body.appendChild(deleteButton);
+    doc.body.appendChild(saveButton);
+
+    const result = resolveElementAnchor(
+      baseAnchor({
+        cssSelector: '.delete-btn',
+        role: 'button',
+        textSnippet: '保存',
+      }),
+      asDocument(doc),
+    );
+    expect(result.confidence).toBe('fuzzy');
+    expect(result.element).toBe(asElement(saveButton));
+  });
+
+  it('still matches when the text only expands as a substring', () => {
+    const doc = new MockDocument();
+    const button = new MockElement('button', doc, {
+      classes: 'save-btn',
+      attrs: { role: 'button' },
+      text: '保存草稿',
+    });
+    doc.body.appendChild(button);
+
+    const result = resolveElementAnchor(
+      baseAnchor({
+        cssSelector: '.save-btn',
+        role: 'button',
+        textSnippet: '保存',
+      }),
+      asDocument(doc),
+    );
+    expect(result.confidence).toBe('high');
+    expect(result.element).toBe(asElement(button));
+  });
+
+  it('rejects XPath hits with conflicting semantics and falls through to fuzzy', () => {
+    const doc = new MockDocument();
+    const deleteButton = new MockElement('button', doc, {
+      attrs: { role: 'button' },
+      text: '删除',
+    });
+    doc.body.appendChild(deleteButton);
+
+    const textConflict = resolveElementAnchor(
+      baseAnchor({
+        xpath: buildXPath(asElement(deleteButton)),
+        role: 'button',
+        textSnippet: '保存',
+      }),
+      asDocument(doc),
+    );
+    expect(textConflict).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+
+    const roleConflict = resolveElementAnchor(
+      baseAnchor({
+        xpath: buildXPath(asElement(deleteButton)),
+        role: 'link',
+        textSnippet: '删除',
+      }),
+      asDocument(doc),
+    );
+    expect(roleConflict).toEqual({ element: null, confidence: 'none', status: 'orphaned' });
+
+    const saveButton = new MockElement('button', doc, {
+      attrs: { role: 'button' },
+      text: '保存',
+    });
+    doc.body.appendChild(saveButton);
+
+    const resolved = resolveElementAnchor(
+      baseAnchor({
+        xpath: buildXPath(asElement(deleteButton)),
+        role: 'button',
+        textSnippet: '保存',
+      }),
+      asDocument(doc),
+    );
+    expect(resolved.confidence).toBe('fuzzy');
+    expect(resolved.element).toBe(asElement(saveButton));
   });
 });
 

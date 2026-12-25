@@ -45,6 +45,44 @@ const VOLATILE_CLASS_PATTERNS = [
   /^-?(?:p|m|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|w|h|min-w|max-w|min-h|max-h|gap|top|left|right|bottom|inset|text|font|leading|tracking|bg|border|rounded|shadow|opacity|z|flex|grid|col|row|items|justify|self|overflow|cursor)-/,
 ];
 
+// 裸 Tailwind 工具类没有连字符，正则无法覆盖；按完整 token 精确过滤，避免误伤语义类名。
+const VOLATILE_CLASS_TOKENS = new Set([
+  'flex',
+  'inline-flex',
+  'grid',
+  'inline-grid',
+  'block',
+  'inline-block',
+  'inline',
+  'hidden',
+  'relative',
+  'absolute',
+  'fixed',
+  'sticky',
+  'static',
+  'border',
+  'rounded',
+  'shadow',
+  'truncate',
+  'uppercase',
+  'lowercase',
+  'capitalize',
+  'underline',
+  'italic',
+  'sr-only',
+  'not-sr-only',
+  'container',
+  'contents',
+  'visible',
+  'invisible',
+  'collapse',
+  'table',
+  'flow-root',
+  'isolate',
+  'antialiased',
+  'subpixel-antialiased',
+]);
+
 function getTagName(element: Element): string {
   return (element.tagName || '').toLowerCase();
 }
@@ -132,7 +170,11 @@ export function isVolatileClassName(className: string): boolean {
   const tokens = (className ?? '').trim().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return true;
 
-  return tokens.some((token) => VOLATILE_CLASS_PATTERNS.some((pattern) => pattern.test(token)));
+  return tokens.some(
+    (token) =>
+      VOLATILE_CLASS_TOKENS.has(token) ||
+      VOLATILE_CLASS_PATTERNS.some((pattern) => pattern.test(token)),
+  );
 }
 
 export function isStableElementId(id: string): boolean {
@@ -396,6 +438,21 @@ function ancestorMatchesHint(ancestor: Element, hint: string): boolean {
   );
 }
 
+function checkSelectorSemantics(candidate: Element, anchor: DomAnnotationAnchor): boolean {
+  if (anchor.role && (candidate.getAttribute?.('role') ?? '') !== anchor.role) return false;
+  if (anchor.ariaLabel && (candidate.getAttribute?.('aria-label') ?? '') !== anchor.ariaLabel) return false;
+
+  const snippet = collapseWhitespace(anchor.textSnippet);
+  if (snippet) {
+    const candidateText = collapseWhitespace(candidate.textContent);
+    // 候选元素为空文本时也判定不兼容，避免列表行/按钮被空占位元素误绑。
+    if (!candidateText) return false;
+    if (!candidateText.includes(snippet) && !snippet.includes(candidateText)) return false;
+  }
+
+  return true;
+}
+
 function matchesSemantics(candidate: Element, anchor: DomAnnotationAnchor): boolean {
   if (anchor.role && (candidate.getAttribute?.('role') ?? '') !== anchor.role) return false;
   if (anchor.ariaLabel && (candidate.getAttribute?.('aria-label') ?? '') !== anchor.ariaLabel) return false;
@@ -486,7 +543,11 @@ export function resolveElementAnchor(
 
   if (anchor.cssSelector) {
     const matches = safeQueryAll(doc, anchor.cssSelector);
-    if (matches.length === 1 && getTagName(matches[0]) === anchor.tagName.toLowerCase()) {
+    if (
+      matches.length === 1 &&
+      getTagName(matches[0]) === anchor.tagName.toLowerCase() &&
+      checkSelectorSemantics(matches[0], anchor)
+    ) {
       let confidence: DomAnchorConfidence = 'exact';
       if (anchor.textSnippet) {
         const candidateText = collapseWhitespace(matches[0].textContent);
@@ -498,7 +559,10 @@ export function resolveElementAnchor(
   }
 
   const byXPath = queryXPathMatch(anchor, doc);
-  if (byXPath) return resolutionFor(byXPath, 'medium', win);
+  if (byXPath && checkSelectorSemantics(byXPath, anchor)) {
+    return resolutionFor(byXPath, 'medium', win);
+  }
+
 
   const tag = anchor.tagName.toLowerCase();
   const candidates = safeQueryAll(doc, tag);
