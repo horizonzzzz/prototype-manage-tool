@@ -19,17 +19,19 @@ interface WorkspaceShellProps {
 
 export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const t = useTranslations('workspaceShell');
+  const tBrand = useTranslations('brand');
   const pathname = usePathname();
   const { data: session } = useSession();
   const visibleNavigationItems = appNavigationItems.filter((item) => !item.adminOnly || session?.user?.role === 'admin');
+  const brandName = tBrand('name');
   const renderNav = () => (
     <>
-      <div className="flex h-14 items-center border-b px-6">
-        <Link href="/admin" className="flex items-center gap-2 font-semibold">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <div className="flex h-14 items-center border-b px-5">
+        <Link href="/admin" className="flex min-w-0 items-center gap-2.5 font-semibold" title={brandName}>
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Layers3 className="size-4" />
           </div>
-          <span className="text-lg tracking-tight">Admin Pro</span>
+          <span className="truncate text-base tracking-tight">{brandName}</span>
         </Link>
       </div>
       <div className="flex-1 overflow-auto py-4">

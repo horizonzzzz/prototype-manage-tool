@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 
@@ -7,6 +8,11 @@ import { prisma } from '@/lib/prisma';
 import { listUserMcpApiKeys } from '@/lib/server/mcp-api-key-service';
 import { buildMcpEndpointUrl, resolveRequestOrigin } from '@/lib/server/request-origin';
 import { requirePageUser } from '@/lib/server/session-user';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('mcp');
+  return { title: t('title') };
+}
 
 export default async function McpPage() {
   const locale = await getLocale();

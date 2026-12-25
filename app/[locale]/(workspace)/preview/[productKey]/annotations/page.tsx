@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 
@@ -10,6 +11,11 @@ import { requirePageUser } from '@/lib/server/session-user';
 import { parseAnnotationManagementQuery } from '@/lib/ui/annotation-management-client';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('preview.card');
+  return { title: t('manageAnnotations') };
+}
 
 type AnnotationManagementRouteProps = {
   params: Promise<{ productKey: string }>;

@@ -5,8 +5,8 @@ import { ThemeScript } from '@/components/layout/theme-script';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Prototype Manage Tool',
-  description: 'Front-end prototype publishing and preview tool',
+  title: '原型管理系统',
+  description: '按产品与版本发布、预览和批注前端原型的自托管平台',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

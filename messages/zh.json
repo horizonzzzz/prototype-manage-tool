@@ -1,4 +1,8 @@
 {
+  "brand": {
+    "name": "原型管理系统",
+    "description": "按产品与版本发布、预览和批注前端原型的自托管平台"
+  },
   "common": {
     "cancel": "取消",
     "confirm": "确认",

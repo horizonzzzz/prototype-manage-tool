@@ -52,12 +52,15 @@ describe('route group layout boundaries', () => {
 
   test('keeps workspace shell composition aligned with dashboard prototype', () => {
     expect(workspaceShellSource).toContain('<aside className="hidden w-64 flex-col border-r bg-card md:flex">');
-    expect(workspaceShellSource).toContain('Admin Pro');
+    expect(workspaceShellSource).not.toContain('Admin Pro');
+    expect(workspaceShellSource).toContain("useTranslations('brand')");
     expect(workspaceShellSource).toContain('<ThemeToggle />');
     expect(workspaceShellSource).toContain('<UserNav />');
     expect(workspaceShellSource).not.toContain('readLanguagePreference');
     expect(workspaceShellSource).toContain('useTranslations');
     expect(navigationSource).toContain("href: '/mcp'");
+    expect(localeLayoutSource).toContain('generateMetadata');
+    expect(projectFileExists('app/icon.svg')).toBe(true);
   });
 
   test('keeps auth shell and user nav aligned with auth/dashboard prototype', () => {

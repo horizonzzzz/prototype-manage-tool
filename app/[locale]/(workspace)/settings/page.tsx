@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
@@ -9,6 +10,11 @@ import {
   type UserSettingsProfile,
 } from '@/lib/server/user-settings-service';
 import { buildLocalizedHref, requirePageUser } from '@/lib/server/session-user';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('settings');
+  return { title: t('title') };
+}
 
 export default async function SettingsPage() {
   const locale = await getLocale();

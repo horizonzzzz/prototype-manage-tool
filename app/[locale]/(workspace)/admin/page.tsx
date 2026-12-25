@@ -1,4 +1,5 @@
-import { getLocale } from 'next-intl/server';
+import type { Metadata } from 'next';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 import { AdminProductListPage } from '@/components/admin/pages/admin-product-list-page';
 import { redirect } from '@/i18n/navigation';
@@ -7,6 +8,11 @@ import { requirePageUser } from '@/lib/server/session-user';
 import { buildAdminHref } from '@/lib/ui/navigation';
 import { prisma } from '@/lib/prisma';
 import { serializeProductListItem } from '@/lib/server/serializers';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('workspaceShell.nav');
+  return { title: t('admin') };
+}
 
 type AdminPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;

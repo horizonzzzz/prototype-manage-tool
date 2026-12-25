@@ -1,4 +1,8 @@
 {
+  "brand": {
+    "name": "Prototype Management System",
+    "description": "Self-hosted platform for publishing, previewing, and annotating frontend prototypes"
+  },
   "common": {
     "cancel": "Cancel",
     "confirm": "Confirm",
