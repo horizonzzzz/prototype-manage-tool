@@ -174,7 +174,7 @@ export function AnnotationComposer({
       className={cn(
         'pointer-events-auto absolute z-30 w-[340px] max-w-[calc(100vw-24px)] rounded-xl border p-3.5 text-popover-foreground shadow-lg',
         effectiveKind === 'owner_note'
-          ? 'border-warning-border bg-warning-muted/40'
+          ? 'border-warning-border bg-warning-muted'
           : 'border-border bg-popover',
       )}
       style={{ left: `${left}px`, top: `${top}px`, width: `${cardWidth}px` }}
