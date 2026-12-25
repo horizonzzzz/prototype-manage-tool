@@ -4,6 +4,34 @@ All notable release changes for `Prototype Manage Tool` are tracked here. GitHub
 
 ## Unreleased
 
+## 2.1.0
+
+### Breaking Changes
+
+- Docker startup now requires `AUTH_SECRET` to be non-empty, at least 32 characters, and not the example placeholder value; invalid values abort container startup.
+- Docker runtime now drops privileges to the `node` user via `su-exec`, fixes ownership of `/app/data`, and enforces `APP_MEM_LIMIT` (default `2g`).
+
+### Features
+
+- Added public capability-link share pages at `/s/[token]` with DOM-node selection, persistent annotations, threaded comments, owner-only notes, and revocable or expirable share tokens, backed by `/api/shares/[token]/*` and the `/p/[token]/*` asset proxy.
+- Added the `/system` management surface for admin user listing, profile and password management, MCP key management, scoped prototype management, and audit logs.
+- Added env-managed admin bootstrap (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `ADMIN_PASSWORD`) with `pnpm admin:hash-password`, plus audit logging for admin mutations.
+- Added browser folder-to-zip upload packaging and static HTML zip uploads that do not require a `package.json`.
+- Added shared workspace UI patterns (`PageShell`, `PageHeader`, filter toolbar, data tables, pagination) and Geist-based design tokens documented in `DESIGN.md`.
+
+### Fixes
+
+- Hardened upload, download, and prototype asset serving with streaming multipart parsing, realpath and symlink checks, extracted-size and entry limits, and `X-Content-Type-Options: nosniff`.
+- Hardened build jobs with an environment allowlist, install and build timeouts with process-group termination, startup recovery, `UploadRecord.versionId` binding, and workspace cleanup.
+- Isolated `ts-morph` source indexing in a constrained subprocess with file and size limits, retry backoff, stuck-index recovery, and an LRU artifact cache.
+- Fixed auth session sync, JWT validation, share metadata rendering, SPA hash jumps, annotation re-anchoring on DOM changes, build-log polling and SSE fallback, and upload/version action races.
+- Fixed build projects to fall back to npm when package-manager metadata is missing.
+
+### Operations
+
+- Upgraded Next.js to 16.5.3, React to 19.3.1, Prisma to 7.10.1, TypeScript to 7.1.2, and ts-morph to 29.1.0.
+- Added `SOURCE_INDEX_*` pass-through variables to `compose.yml` and documented all environment variable groups in `.env.example` and `.env.docker.example`.
+
 ## 2.0.0
 
 ### Breaking Changes
