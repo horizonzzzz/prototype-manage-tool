@@ -15,6 +15,10 @@ export type AnnotationRoleTag = (typeof ANNOTATION_ROLE_TAGS)[number];
 export const ANNOTATION_DEVICE_MODES = ['desktop', 'tablet', 'mobile'] as const;
 export type AnnotationDeviceMode = (typeof ANNOTATION_DEVICE_MODES)[number];
 
+export const ANNOTATION_MANAGEMENT_SORTS = ['newest', 'updated', 'number_asc', 'most_replied'] as const;
+
+export const BATCH_ANNOTATION_ACTIONS = ['resolve', 'reopen', 'delete'] as const;
+
 export const GUEST_TOKEN_COOKIE_NAME = 'pmt_guest_token';
 
 const annotationKindSchema = z.enum(ANNOTATION_KINDS);
@@ -76,6 +80,26 @@ export const createAnnotationReplySchema = z.object({
 export const updateAnnotationReplySchema = z.object({
   content: z.string().trim().min(1).max(5000),
   authorName: z.string().trim().min(1).max(32).optional(),
+});
+
+export const workspaceUpdateAnnotationSchema = updateAnnotationSchema.omit({ authorName: true });
+
+export const workspaceCreateReplySchema = z.object({
+  content: z.string().trim().min(1).max(5000),
+});
+
+export const workspaceUpdateReplySchema = z.object({
+  content: z.string().trim().min(1).max(5000),
+});
+
+export const batchAnnotationActionSchema = z.object({
+  version: z.string().trim().min(1),
+  action: z.enum(BATCH_ANNOTATION_ACTIONS),
+  ids: z.array(z.string().trim().min(1)).min(1).max(100),
+});
+
+export const updateShareSettingsSchema = z.object({
+  allowComments: z.boolean(),
 });
 
 export function buildSharePageUrl(token: string) {
