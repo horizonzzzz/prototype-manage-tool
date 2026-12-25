@@ -297,3 +297,69 @@ export type ShareAnnotationsResponse = {
   items: AnnotationItem[];
   allowComments: boolean;
 };
+
+export type AnnotationManagementSort = 'newest' | 'updated' | 'number_asc' | 'most_replied';
+
+export type AnnotationManagementVersionOption = {
+  id: number;
+  version: string;
+  title: string | null;
+  status: string;
+  isDefault: boolean;
+  shareToken: string | null;
+  shareUrl: string | null;
+  allowComments: boolean;
+  annotationStats: {
+    total: number;
+    open: number;
+    resolved: number;
+    ownerNote: number;
+  };
+  createdAt: string;
+};
+
+export type AnnotationManagementStats = {
+  total: number;
+  open: number;
+  resolved: number;
+  ownerNote: number;
+  pageCount: number;
+  replyCount: number;
+};
+
+export type AnnotationManagementPagePathOption = {
+  pagePath: string;
+  count: number;
+};
+
+export type ProductAnnotationsManagementResponse = {
+  product: {
+    id: number;
+    key: string;
+    name: string;
+    description: string | null;
+  };
+  versions: AnnotationManagementVersionOption[];
+  selectedVersion: AnnotationManagementVersionOption | null;
+  isReadOnlyArchive: boolean;
+  stats: AnnotationManagementStats;
+  pagePaths: AnnotationManagementPagePathOption[];
+  items: AnnotationItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
+export type BatchAnnotationAction = 'resolve' | 'reopen' | 'delete';
+
+export type BatchAnnotationActionResponse = {
+  action: BatchAnnotationAction;
+  affectedCount: number;
+};
+
+export type UpdateVersionShareSettingsResponse = {
+  version: string;
+  shareToken: string;
+  allowComments: boolean;
+};
