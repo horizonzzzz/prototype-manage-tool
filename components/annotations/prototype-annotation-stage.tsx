@@ -77,6 +77,7 @@ type PrototypeAnnotationStageProps = {
   onDeviceChange?: (device: AnnotationDeviceMode) => void;
   hideDeviceSwitcher?: boolean;
   initialAnnotationId?: string | null;
+  managementHref?: string;
   className?: string;
 };
 
@@ -222,6 +223,7 @@ export function PrototypeAnnotationStage({
   hideDeviceSwitcher = false,
   initialAnnotationId = null,
   className,
+  managementHref,
 }: PrototypeAnnotationStageProps) {
   const t = useTranslations('annotations');
   const normalizedAssetUrl = assetUrl || buildPrototypeAssetUrl(shareToken);
@@ -1436,6 +1438,7 @@ export function PrototypeAnnotationStage({
           allowComments={allowComments}
           isAuthenticated={viewer.isAuthenticated}
           shareUrl={shareUrl}
+          managementHref={managementHref}
           onResolve={handleResolve}
           onToggleKind={handleToggleKind}
           onEdit={handleEdit}

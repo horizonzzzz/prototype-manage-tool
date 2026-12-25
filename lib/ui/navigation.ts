@@ -58,6 +58,14 @@ export function buildPreviewHref(productKey?: string, version?: string) {
   return `/preview/${productKey}/${version}`;
 }
 
+export function buildPreviewAnnotationsHref(productKey: string, version?: string) {
+  if (!version) {
+    return `/preview/${productKey}/annotations`;
+  }
+
+  return `/preview/${productKey}/annotations?v=${encodeURIComponent(version)}`;
+}
+
 export function buildAdminHref(productKey?: string) {
   if (!productKey) {
     return '/admin';

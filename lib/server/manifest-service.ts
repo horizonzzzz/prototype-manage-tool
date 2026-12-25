@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { buildSharePageUrl } from '@/lib/domain/annotation';
 import { pickVersionForPreview } from '@/lib/domain/preview';
 import { prisma } from '@/lib/prisma';
+import type { VersionAnnotationStats } from '@/lib/types';
 import { serializeManifestProduct } from '@/lib/server/serializers';
 import { ensureActiveVersionShare, isShareActive } from '@/lib/server/share-service';
 
@@ -28,6 +29,22 @@ export async function getManifest(userId: string, selectedProduct?: string, sele
   });
 
   const shareTokenByVersionId: Record<number, string | null> = {};
+  const versionIds = products.flatMap((product) => product.versions.map((version) => version.id));
+  const annotationStatsByVersionId: Record<number, VersionAnnotationStats> = {};
+  if (versionIds.length > 0 && typeof prisma.prototypeAnnotation?.groupBy === 'function') {
+    const grouped = await prisma.prototypeAnnotation.groupBy({
+      by: ['versionId', 'status', 'kind'],
+      where: { versionId: { in: versionIds } },
+      _count: { _all: true },
+    });
+    for (const row of grouped) {
+      const stats = (annotationStatsByVersionId[row.versionId] ??= { total: 0, open: 0, ownerNote: 0 });
+      const count = row._count._all;
+      stats.total += count;
+      if (row.status === 'open') stats.open += count;
+      if (row.kind === 'owner_note') stats.ownerNote += count;
+    }
+  }
   const now = new Date();
 
   const resolvedProducts = await Promise.all(
@@ -61,7 +78,13 @@ export async function getManifest(userId: string, selectedProduct?: string, sele
   );
 
   const manifestProducts = resolvedProducts
-    .map((product) => serializeManifestProduct(product, shareTokenByVersionId))
+    .map((product) =>
+      serializeManifestProduct(
+        product,
+        shareTokenByVersionId,
+        Object.keys(annotationStatsByVersionId).length > 0 ? annotationStatsByVersionId : undefined,
+      ),
+    )
     .filter((item) => item.versions.length > 0);
   const resolvedProduct = manifestProducts.find((item) => item.key === selectedProduct) ?? manifestProducts[0];
   const resolvedVersion = resolvedProduct

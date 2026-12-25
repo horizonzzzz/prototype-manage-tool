@@ -5,6 +5,7 @@ import { Link2Off } from 'lucide-react';
 import { PrototypeAnnotationStage } from '@/components/annotations/prototype-annotation-stage';
 import { getSessionUser } from '@/lib/server/session-user';
 import { getShareViewerContext } from '@/lib/server/share-service';
+import { buildPreviewAnnotationsHref } from '@/lib/ui/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Pick<SharePageProps, 'params'
 }
 
 export default async function SharePage({ params, searchParams }: SharePageProps) {
-  const { token } = await params;
+  const { locale, token } = await params;
   const query = await searchParams;
   const rawAnnotationId = query.annotationId;
   const annotationId = Array.isArray(rawAnnotationId) ? rawAnnotationId[0] : rawAnnotationId;
@@ -62,6 +63,11 @@ export default async function SharePage({ params, searchParams }: SharePageProps
           allowComments={context.allowComments}
           viewer={context.viewer}
           initialAnnotationId={annotationId ?? null}
+          managementHref={
+            context.viewer.canManageShare && context.productKey
+              ? `/${locale}${buildPreviewAnnotationsHref(context.productKey, context.version)}`
+              : undefined
+          }
           className="m-auto"
         />
       </div>

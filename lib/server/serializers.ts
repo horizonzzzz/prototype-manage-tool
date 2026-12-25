@@ -2,7 +2,14 @@ import type { Product, ProductVersion, UploadRecord } from '@/generated/prisma/c
 
 import { buildPrototypeAssetUrl, buildSharePageUrl } from '@/lib/domain/annotation';
 import { getCurrentJobStep, getJobProgressPercent, parseJobSteps } from '@/lib/domain/build-job';
-import type { ManifestProduct, ProductDetail, ProductListItem, ProductVersionItem, UploadRecordItem } from '@/lib/types';
+import type {
+  ManifestProduct,
+  ProductDetail,
+  ProductListItem,
+  ProductVersionItem,
+  UploadRecordItem,
+  VersionAnnotationStats,
+} from '@/lib/types';
 
 type VersionDownloadabilityMap = Record<string, boolean>;
 
@@ -117,6 +124,7 @@ export function serializeUploadRecord(record: UploadRecord): UploadRecordItem {
 export function serializeManifestProduct(
   product: Product & { versions: VersionWithShare[] },
   shareTokenByVersionId?: Record<number, string | null>,
+  annotationStatsByVersionId?: Record<number, VersionAnnotationStats>,
 ): ManifestProduct {
   const publishedVersions = product.versions
     .filter((item) => item.status === 'published')
@@ -141,6 +149,7 @@ export function serializeManifestProduct(
         createdAt: item.createdAt.toISOString(),
         isDefault: item.isDefault,
         isLatest: item.version === latestVersion,
+        annotationStats: annotationStatsByVersionId?.[item.id] ?? { total: 0, open: 0, ownerNote: 0 },
       };
     }),
   };

@@ -136,6 +136,12 @@ export type BuildJobLogStreamEvent =
   | BuildJobLogStreamStatusEvent
   | BuildJobLogStreamHeartbeatEvent;
 
+export type VersionAnnotationStats = {
+  total: number;
+  open: number;
+  ownerNote: number;
+};
+
 export type ProductVersionManifest = {
   version: string;
   title: string | null;
@@ -146,6 +152,7 @@ export type ProductVersionManifest = {
   createdAt: string;
   isDefault: boolean;
   isLatest: boolean;
+  annotationStats?: VersionAnnotationStats;
 };
 
 export type ManifestProduct = {
@@ -278,6 +285,7 @@ export type ShareViewerContext = {
   shareUrl: string;
   assetUrl: string;
   productName: string;
+  productKey?: string;
   version: string;
   versionTitle: string | null;
   versionRemark: string | null;

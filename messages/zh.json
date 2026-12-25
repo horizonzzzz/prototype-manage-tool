@@ -186,7 +186,10 @@
       "currentVersion": "当前选中: {version}",
       "preview": "预览",
       "copyLink": "复制预览链接",
-      "openInNewWindow": "新窗口预览"
+      "openInNewWindow": "新窗口预览",
+      "annotationSummary": "未解决 {open} / {total}",
+      "noAnnotations": "暂无批注",
+      "manageAnnotations": "管理批注"
     },
     "list": {
       "title": "产品预览",
@@ -206,7 +209,8 @@
       "tablet": "平板端视图",
       "mobile": "移动端视图",
       "openInNewWindow": "新窗口打开",
-      "missingEntry": "当前版本没有可加载的预览入口。"
+      "missingEntry": "当前版本没有可加载的预览入口。",
+      "manageAnnotations": "管理批注"
     }
   },
   "fileDropzone": {
@@ -549,6 +553,7 @@
       "subtitle": "{product} · {version}",
       "count": "共 {count} 条",
       "close": "关闭标注面板",
+      "openManagement": "在管理页打开",
       "filterKind": "类型",
       "all": "全部",
       "ownerNote": "产品评注",
