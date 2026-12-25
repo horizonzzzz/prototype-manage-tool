@@ -9,14 +9,11 @@ import {
   Link2,
   MapPin,
   MessageSquare,
-  Monitor,
   MonitorPlay,
   MoreHorizontal,
   RefreshCw,
   RotateCcw,
   Sparkles,
-  Smartphone,
-  Tablet,
   Trash2,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -58,7 +55,7 @@ import {
 } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Link, useRouter } from '@/i18n/navigation';
-import { ANNOTATION_CATEGORIES, type AnnotationDeviceMode } from '@/lib/domain/annotation';
+import { ANNOTATION_CATEGORIES } from '@/lib/domain/annotation';
 import type {
   AnnotationItem,
   AnnotationManagementSort,
@@ -112,15 +109,16 @@ function summarizeMarkdownSnippet(content: string): string {
     .trim();
 }
 
-function DeviceIcon({ device, className }: { device: AnnotationDeviceMode; className?: string }) {
-  switch (device) {
-    case 'mobile':
-      return <Smartphone className={className} aria-hidden="true" />;
-    case 'tablet':
-      return <Tablet className={className} aria-hidden="true" />;
-    default:
-      return <Monitor className={className} aria-hidden="true" />;
-  }
+function formatCompactDateTime(value: string): string {
+  return formatDateTime(value).replace(/:\d{2}$/, '');
+}
+
+function buildAuthorMeta(
+  authorRoleLabel: string | null,
+  identityLabel: string | null,
+): string | null {
+  const parts = [authorRoleLabel, identityLabel].filter((item): item is string => Boolean(item));
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export function AnnotationManagementPage({
@@ -491,26 +489,14 @@ export function AnnotationManagementPage({
         backHref="/preview"
         backLabel={t('backToPreviews')}
         title={data?.product.name ?? initialProductName}
-        description={t('description')}
         meta={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono">
-              {productKey}
-            </Badge>
-            {selectedVersion ? (
-              <>
-                <Badge variant="outline" className="font-mono">
-                  {selectedVersion.version}
-                </Badge>
-                {selectedVersion.status === 'published' ? (
-                  <Badge variant="success">{t('header.versionStatusPublished')}</Badge>
-                ) : (
-                  <Badge variant="secondary" className="gap-1">
-                    <Archive className="size-3" aria-hidden="true" />
-                    {t('header.archivedBadge')}
-                  </Badge>
-                )}
-              </>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-mono">{productKey}</span>
+            {isReadOnlyArchive ? (
+              <Badge variant="secondary" className="gap-1">
+                <Archive className="size-3" aria-hidden="true" />
+                {t('header.archivedBadge')}
+              </Badge>
             ) : null}
           </div>
         }
@@ -624,9 +610,10 @@ export function AnnotationManagementPage({
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
+          title={t('stats.openHint')}
           onClick={() =>
             updateQuery({
               status: query.status === 'open' ? 'all' : 'open',
@@ -635,24 +622,22 @@ export function AnnotationManagementPage({
           }
           aria-pressed={query.status === 'open'}
           className={cn(
-            'rounded-xl border p-4 text-left transition-colors',
+            'rounded-xl border px-4 py-3 text-left transition-colors',
             query.status === 'open'
               ? 'border-info-border bg-info-muted/40'
               : 'border-border bg-card hover:bg-muted/40',
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{t('stats.open')}</span>
-            <Badge variant="info" className="px-1.5 py-0 text-[10px]">
-              {t('table.statusOpen')}
-            </Badge>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="size-1.5 rounded-full bg-info" aria-hidden="true" />
+            <span>{t('stats.open')}</span>
           </div>
-          <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{stats.open}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{t('stats.openHint')}</p>
+          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{stats.open}</div>
         </button>
 
         <button
           type="button"
+          title={t('stats.ownerNoteHint')}
           onClick={() =>
             updateQuery({
               kind: query.kind === 'owner_note' ? 'all' : 'owner_note',
@@ -661,25 +646,22 @@ export function AnnotationManagementPage({
           }
           aria-pressed={query.kind === 'owner_note'}
           className={cn(
-            'rounded-xl border p-4 text-left transition-colors',
+            'rounded-xl border px-4 py-3 text-left transition-colors',
             query.kind === 'owner_note'
               ? 'border-warning-border bg-warning-muted/40'
               : 'border-border bg-card hover:bg-muted/40',
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{t('stats.ownerNote')}</span>
-            <Badge variant="warning" className="gap-1 px-1.5 py-0 text-[10px]">
-              <Sparkles className="size-2.5" aria-hidden="true" />
-              {t('table.kindOwnerNote')}
-            </Badge>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Sparkles className="size-3 text-warning" aria-hidden="true" />
+            <span>{t('stats.ownerNote')}</span>
           </div>
-          <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{stats.ownerNote}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{t('stats.ownerNoteHint')}</p>
+          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{stats.ownerNote}</div>
         </button>
 
         <button
           type="button"
+          title={t('stats.resolvedHint')}
           onClick={() =>
             updateQuery({
               status: query.status === 'resolved' ? 'all' : 'resolved',
@@ -688,39 +670,34 @@ export function AnnotationManagementPage({
           }
           aria-pressed={query.status === 'resolved'}
           className={cn(
-            'rounded-xl border p-4 text-left transition-colors',
+            'rounded-xl border px-4 py-3 text-left transition-colors',
             query.status === 'resolved'
               ? 'border-success-border bg-success-muted/40'
               : 'border-border bg-card hover:bg-muted/40',
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{t('stats.resolved')}</span>
-            <Badge variant="success" className="px-1.5 py-0 text-[10px] tabular-nums">
-              {t('stats.resolvedRate', { rate: resolutionRate })}
-            </Badge>
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+              <span>{t('stats.resolved')}</span>
+            </span>
+            <span className="font-mono tabular-nums">{resolutionRate}%</span>
           </div>
-          <div className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{stats.resolved}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{t('stats.resolvedHint')}</p>
+          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">{stats.resolved}</div>
         </button>
 
-        <div className="rounded-xl border border-border bg-card p-4 text-left">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{t('stats.pagesAndReplies')}</span>
-            <MessageSquare className="size-4 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
+        <div className="rounded-xl border border-border bg-card px-4 py-3 text-left">
+          <div className="text-xs text-muted-foreground">{t('stats.pagesAndReplies')}</div>
+          <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-2xl font-semibold tabular-nums text-foreground">{stats.pageCount}</span>
-            <span className="text-xs text-muted-foreground">{t('stats.pagesCount', { count: stats.pageCount })}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              / {t('stats.repliesCount', { count: stats.replyCount })}
+            </span>
           </div>
-          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-            {t('stats.repliesCount', { count: stats.replyCount })}
-          </p>
         </div>
       </div>
 
       <DataTableCard
-        title={t('table.title')}
         toolbar={
           <div className="space-y-3">
             <FilterToolbar
@@ -930,12 +907,12 @@ export function AnnotationManagementPage({
                       />
                     </TableHead>
                   ) : null}
-                  <TableHead className="w-36">{t('table.columns.numberAndStatus')}</TableHead>
+                  <TableHead className="w-28">{t('table.columns.numberAndStatus')}</TableHead>
                   <TableHead className="min-w-72">{t('table.columns.contentAndLocation')}</TableHead>
-                  <TableHead className="w-44">{t('table.columns.author')}</TableHead>
-                  <TableHead className="w-20 text-right">{t('table.columns.replies')}</TableHead>
-                  <TableHead className="w-40">{t('table.columns.createdAt')}</TableHead>
-                  <TableHead className="w-32 text-right">{t('table.columns.actions')}</TableHead>
+                  <TableHead className="w-36">{t('table.columns.author')}</TableHead>
+                  <TableHead className="w-16 text-right">{t('table.columns.replies')}</TableHead>
+                  <TableHead className="w-36">{t('table.columns.createdAt')}</TableHead>
+                  <TableHead className="w-28 text-right">{t('table.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -984,89 +961,89 @@ export function AnnotationManagementPage({
                         ) : null}
 
                         <TableCell className="align-top">
-                          <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-col gap-1">
                             <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                               #{annotation.number}
                             </span>
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Badge
-                                variant={isResolved ? 'success' : 'info'}
-                                className="px-1.5 py-0 text-[10px]"
-                              >
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <span
+                                className={cn(
+                                  'size-1.5 shrink-0 rounded-full',
+                                  isResolved ? 'bg-success' : 'bg-info',
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span>
                                 {isResolved ? t('table.statusResolved') : t('table.statusOpen')}
-                              </Badge>
-                              {isOwnerNote ? (
-                                <Badge variant="warning" className="gap-0.5 px-1.5 py-0 text-[10px]">
-                                  <Sparkles className="size-2.5" aria-hidden="true" />
-                                  {t('table.kindOwnerNote')}
-                                </Badge>
-                              ) : null}
-                            </div>
+                              </span>
+                            </span>
                           </div>
                         </TableCell>
 
                         <TableCell className="max-w-md whitespace-normal align-top">
-                          <p className="line-clamp-2 text-sm text-foreground">{snippet}</p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                              {tCategories(annotation.category)}
-                            </Badge>
-                            <span className="inline-flex max-w-52 items-center gap-1 truncate rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                          <div className="flex items-start gap-2">
+                            <p className="line-clamp-1 min-w-0 flex-1 text-sm font-medium text-foreground">
+                              {snippet}
+                            </p>
+                            {isOwnerNote ? (
+                              <Badge variant="warning" className="shrink-0 px-1.5 py-0 text-[10px]">
+                                {t('table.kindOwnerNote')}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="shrink-0">{tCategories(annotation.category)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="max-w-52 truncate font-mono" title={annotation.pagePath}>
                               {annotation.pagePath}
                             </span>
-                            <span
-                              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
-                              title={t(`devices.${annotation.deviceMode}`)}
-                            >
-                              <DeviceIcon device={annotation.deviceMode} className="size-3" />
-                              <span className="font-mono tabular-nums">
-                                {annotation.viewportWidth}×{annotation.viewportHeight}
-                              </span>
-                            </span>
                             {annotation.elementText ? (
-                              <span
-                                className="max-w-44 truncate text-[11px] text-muted-foreground"
-                                title={annotation.elementText}
-                              >
-                                “{annotation.elementText}”
-                              </span>
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="max-w-44 truncate" title={annotation.elementText}>
+                                  {annotation.elementText}
+                                </span>
+                              </>
                             ) : null}
                           </div>
                         </TableCell>
 
                         <TableCell className="align-top">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Avatar className="size-6">
-                              <AvatarImage
-                                src={annotation.authorAvatar ?? undefined}
-                                alt={annotation.authorName}
-                              />
-                              <AvatarFallback className="text-[10px]">
-                                {getInitial(annotation.authorName)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-medium text-foreground">
-                                {annotation.authorName}
+                          {(() => {
+                            const roleLabel = annotation.authorRoleTag
+                              ? tRoles(annotation.authorRoleTag)
+                              : null;
+                            const identityLabel = annotation.isGuest
+                              ? t('table.authorGuest')
+                              : annotation.isOwner
+                                ? t('table.authorOwner')
+                                : null;
+                            const authorMeta = buildAuthorMeta(roleLabel, identityLabel);
+
+                            return (
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Avatar className="size-6 shrink-0">
+                                  <AvatarImage
+                                    src={annotation.authorAvatar ?? undefined}
+                                    alt={annotation.authorName}
+                                  />
+                                  <AvatarFallback className="text-[10px]">
+                                    {getInitial(annotation.authorName)}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-medium text-foreground">
+                                    {annotation.authorName}
+                                  </div>
+                                  {authorMeta ? (
+                                    <div className="truncate text-[11px] text-muted-foreground">
+                                      {authorMeta}
+                                    </div>
+                                  ) : null}
+                                </div>
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                {annotation.authorRoleTag ? (
-                                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                                    {tRoles(annotation.authorRoleTag)}
-                                  </Badge>
-                                ) : null}
-                                {annotation.isGuest ? (
-                                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                                    {t('table.authorGuest')}
-                                  </Badge>
-                                ) : annotation.isOwner ? (
-                                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                                    {t('table.authorOwner')}
-                                  </Badge>
-                                ) : null}
-                              </div>
-                            </div>
-                          </div>
+                            );
+                          })()}
                         </TableCell>
 
                         <TableCell className="text-right align-top">
@@ -1076,8 +1053,11 @@ export function AnnotationManagementPage({
                           </span>
                         </TableCell>
 
-                        <TableCell className="align-top font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDateTime(annotation.createdAt)}
+                        <TableCell
+                          className="align-top font-mono text-xs tabular-nums text-muted-foreground"
+                          title={formatDateTime(annotation.createdAt)}
+                        >
+                          {formatCompactDateTime(annotation.createdAt)}
                         </TableCell>
 
                         <TableCell

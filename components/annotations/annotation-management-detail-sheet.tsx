@@ -8,10 +8,10 @@ import {
   MapPin,
   MessageSquare,
   Monitor,
+  MoreHorizontal,
   Pencil,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Smartphone,
   Tablet,
   Trash2,
@@ -25,6 +25,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Link } from '@/i18n/navigation';
@@ -62,6 +69,15 @@ type AnnotationManagementDetailSheetProps = {
 function getInitial(name: string) {
   const trimmed = name.trim();
   return trimmed ? Array.from(trimmed)[0]!.toUpperCase() : '?';
+}
+
+function formatCompactDateTime(value: string): string {
+  return formatDateTime(value).replace(/:\d{2}$/, '');
+}
+
+function buildAuthorMeta(roleLabel: string | null, identityLabel: string | null): string | null {
+  const parts = [roleLabel, identityLabel].filter((item): item is string => Boolean(item));
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 function DeviceIcon({ device, className }: { device: AnnotationDeviceMode; className?: string }) {
@@ -130,32 +146,29 @@ function ReplyItemRow({ productKey, reply, isReadOnlyArchive, onUpdated, onDelet
     }
   };
 
+  const replyAuthorMeta = buildAuthorMeta(
+    reply.authorRoleTag ? tRoles(reply.authorRoleTag) : null,
+    reply.isGuest ? tTable('authorGuest') : reply.isOwner ? tTable('authorOwner') : null,
+  );
+
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Avatar className="size-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Avatar className="size-5 shrink-0">
             <AvatarImage src={reply.authorAvatar ?? undefined} alt={reply.authorName} />
             <AvatarFallback className="text-[10px]">{getInitial(reply.authorName)}</AvatarFallback>
           </Avatar>
           <span className="truncate text-xs font-medium text-foreground">{reply.authorName}</span>
-          {reply.authorRoleTag ? (
-            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              {tRoles(reply.authorRoleTag)}
-            </Badge>
-          ) : null}
-          {reply.isGuest ? (
-            <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-              {tTable('authorGuest')}
-            </Badge>
-          ) : reply.isOwner ? (
-            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              {tTable('authorOwner')}
-            </Badge>
+          {replyAuthorMeta ? (
+            <span className="truncate text-[11px] text-muted-foreground">{replyAuthorMeta}</span>
           ) : null}
         </div>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-          {formatDateTime(reply.createdAt)}
+        <span
+          className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+          title={formatDateTime(reply.createdAt)}
+        >
+          {formatCompactDateTime(reply.createdAt)}
         </span>
       </div>
 
@@ -281,6 +294,19 @@ export function AnnotationManagementDetailSheet({
 
   const isOwnerNote = annotation?.kind === 'owner_note';
   const isResolved = annotation?.status === 'resolved';
+  const annotationAuthorMeta = annotation
+    ? buildAuthorMeta(
+        annotation.authorRoleTag ? tRoles(annotation.authorRoleTag) : null,
+        annotation.isGuest ? tTable('authorGuest') : annotation.isOwner ? tTable('authorOwner') : null,
+      )
+    : null;
+  const hasSecondaryActions = Boolean(
+    annotation &&
+      ((!isReadOnlyArchive && annotation.permissions.canEdit && !editing) ||
+        (!isReadOnlyArchive && annotation.permissions.canToggleKind) ||
+        shareUrl ||
+        (!isReadOnlyArchive && annotation.permissions.canDelete)),
+  );
 
   const handleSaveEdit = async () => {
     if (!annotation || busy || isReadOnlyArchive) return;
@@ -393,43 +419,34 @@ export function AnnotationManagementDetailSheet({
           {annotation ? (
             <>
               <SheetHeader className="border-b border-border px-5 py-4 pr-12">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <SheetTitle className="font-mono text-base font-semibold tabular-nums text-foreground">
-                    {t('title', { number: annotation.number })}
+                    #{annotation.number}
                   </SheetTitle>
                   <Badge variant={isResolved ? 'success' : 'info'}>
                     {isResolved ? tTable('statusResolved') : tTable('statusOpen')}
                   </Badge>
-                  <Badge variant={isOwnerNote ? 'warning' : 'secondary'} className="gap-1">
-                    {isOwnerNote ? <Sparkles className="size-3" aria-hidden="true" /> : null}
-                    {isOwnerNote ? tTable('kindOwnerNote') : tTable('kindComment')}
-                  </Badge>
-                  <Badge variant="outline">{tCategories(annotation.category)}</Badge>
+                  {isOwnerNote ? <Badge variant="warning">{tTable('kindOwnerNote')}</Badge> : null}
+                  <span className="text-xs text-muted-foreground">
+                    {tCategories(annotation.category)}
+                  </span>
                 </div>
                 <SheetDescription className="sr-only">{t('description')}</SheetDescription>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Avatar className="size-6">
+                <div className="mt-2 flex items-center gap-2">
+                  <Avatar className="size-5 shrink-0">
                     <AvatarImage src={annotation.authorAvatar ?? undefined} alt={annotation.authorName} />
                     <AvatarFallback className="text-[10px]">{getInitial(annotation.authorName)}</AvatarFallback>
                   </Avatar>
-                  <span className="text-xs font-medium text-foreground">{annotation.authorName}</span>
-                  {annotation.authorRoleTag ? (
-                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                      {tRoles(annotation.authorRoleTag)}
-                    </Badge>
+                  <span className="truncate text-xs font-medium text-foreground">{annotation.authorName}</span>
+                  {annotationAuthorMeta ? (
+                    <span className="truncate text-xs text-muted-foreground">{annotationAuthorMeta}</span>
                   ) : null}
-                  {annotation.isGuest ? (
-                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      {tTable('authorGuest')}
-                    </Badge>
-                  ) : annotation.isOwner ? (
-                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                      {tTable('authorOwner')}
-                    </Badge>
-                  ) : null}
-                  <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
-                    {formatDateTime(annotation.createdAt)}
+                  <span
+                    className="ml-auto shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
+                    title={formatDateTime(annotation.createdAt)}
+                  >
+                    {formatCompactDateTime(annotation.createdAt)}
                   </span>
                 </div>
               </SheetHeader>
@@ -442,83 +459,95 @@ export function AnnotationManagementDetailSheet({
                   </Alert>
                 ) : null}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isReadOnlyArchive && version ? (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={buildLocateInPrototypeHref(productKey, version, annotation.id)}>
-                        <MapPin className="size-3.5" aria-hidden="true" />
-                        {t('locateInPrototype')}
-                      </Link>
-                    </Button>
-                  ) : null}
+                {(!isReadOnlyArchive && (version || annotation.permissions.canResolve)) ||
+                hasSecondaryActions ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {!isReadOnlyArchive && annotation.permissions.canResolve ? (
+                        <Button
+                          type="button"
+                          variant={isResolved ? 'outline' : 'default'}
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleToggleStatus()}
+                        >
+                          {isResolved ? (
+                            <RotateCcw className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                          )}
+                          {isResolved ? t('reopen') : t('resolve')}
+                        </Button>
+                      ) : null}
 
-                  {!isReadOnlyArchive && annotation.permissions.canResolve ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleToggleStatus()}
-                    >
-                      {isResolved ? (
-                        <RotateCcw className="size-3.5" aria-hidden="true" />
-                      ) : (
-                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                      )}
-                      {isResolved ? t('reopen') : t('resolve')}
-                    </Button>
-                  ) : null}
+                      {!isReadOnlyArchive && version ? (
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={buildLocateInPrototypeHref(productKey, version, annotation.id)}>
+                            <MapPin className="size-3.5" aria-hidden="true" />
+                            {t('locateInPrototype')}
+                          </Link>
+                        </Button>
+                      ) : null}
+                    </div>
 
-                  {!isReadOnlyArchive && annotation.permissions.canToggleKind ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleToggleKind()}
-                    >
-                      <RefreshCw className="size-3.5" aria-hidden="true" />
-                      {isOwnerNote ? t('toComment') : t('toOwnerNote')}
-                    </Button>
-                  ) : null}
+                    {hasSecondaryActions ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            disabled={busy}
+                            aria-label={tTable('moreActions')}
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {!isReadOnlyArchive && annotation.permissions.canEdit && !editing ? (
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setEditContent(annotation.content);
+                                setEditCategory(annotation.category);
+                                setEditing(true);
+                              }}
+                            >
+                              <Pencil className="mr-2 size-3.5" aria-hidden="true" />
+                              {t('edit')}
+                            </DropdownMenuItem>
+                          ) : null}
 
-                  {!isReadOnlyArchive && annotation.permissions.canEdit && !editing ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditContent(annotation.content);
-                        setEditCategory(annotation.category);
-                        setEditing(true);
-                      }}
-                    >
-                      <Pencil className="size-3.5" aria-hidden="true" />
-                      {t('edit')}
-                    </Button>
-                  ) : null}
+                          {!isReadOnlyArchive && annotation.permissions.canToggleKind ? (
+                            <DropdownMenuItem onSelect={() => void handleToggleKind()}>
+                              <RefreshCw className="mr-2 size-3.5" aria-hidden="true" />
+                              {isOwnerNote ? t('toComment') : t('toOwnerNote')}
+                            </DropdownMenuItem>
+                          ) : null}
 
-                  {shareUrl ? (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyLink()}>
-                      <Link2 className="size-3.5" aria-hidden="true" />
-                      {t('copyLink')}
-                    </Button>
-                  ) : null}
+                          {shareUrl ? (
+                            <DropdownMenuItem onSelect={() => void handleCopyLink()}>
+                              <Link2 className="mr-2 size-3.5" aria-hidden="true" />
+                              {t('copyLink')}
+                            </DropdownMenuItem>
+                          ) : null}
 
-                  {!isReadOnlyArchive && annotation.permissions.canDelete ? (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      <Trash2 className="size-3.5" aria-hidden="true" />
-                      {t('delete')}
-                    </Button>
-                  ) : null}
-                </div>
+                          {!isReadOnlyArchive && annotation.permissions.canDelete ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => setDeleteOpen(true)}
+                              >
+                                <Trash2 className="mr-2 size-3.5" aria-hidden="true" />
+                                {t('delete')}
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <section
                   className={cn(
@@ -594,50 +623,39 @@ export function AnnotationManagementDetailSheet({
                           : t('resolvedBanner', { name: annotation.resolvedByName ?? '—' })}
                       </span>
                       {annotation.resolvedAt ? (
-                        <span className="ml-auto font-mono text-[11px] tabular-nums opacity-85">
-                          {formatDateTime(annotation.resolvedAt)}
+                        <span
+                          className="ml-auto font-mono text-[11px] tabular-nums opacity-85"
+                          title={formatDateTime(annotation.resolvedAt)}
+                        >
+                          {formatCompactDateTime(annotation.resolvedAt)}
                         </span>
                       ) : null}
                     </div>
                   ) : null}
-                </section>
 
-                <section className="space-y-2.5 rounded-xl border border-border bg-muted/30 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {t('anchorTitle')}
-                  </h3>
-                  <dl className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-                    <div className="space-y-1 sm:col-span-2">
-                      <dt className="text-muted-foreground">{t('anchorPage')}</dt>
-                      <dd className="break-all rounded-md bg-muted px-2 py-1 font-mono text-foreground">
-                        {annotation.pagePath}
-                      </dd>
-                    </div>
-                    <div className="space-y-1">
-                      <dt className="text-muted-foreground">{t('anchorViewport')}</dt>
-                      <dd className="flex items-center gap-1.5 font-medium text-foreground">
-                        <DeviceIcon device={annotation.deviceMode} className="size-3.5 text-muted-foreground" />
-                        <span>{tDevices(annotation.deviceMode)}</span>
-                        <span className="font-mono text-muted-foreground tabular-nums">
-                          {annotation.viewportWidth}×{annotation.viewportHeight}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="space-y-1">
-                      <dt className="text-muted-foreground">{t('anchorElement')}</dt>
-                      <dd className="flex min-w-0 items-center gap-1.5">
-                        <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-                          &lt;{annotation.elementTag}&gt;
-                        </span>
-                        <span
-                          className="truncate text-muted-foreground"
-                          title={annotation.elementText ?? undefined}
-                        >
-                          {annotation.elementText || t('anchorNoText')}
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+                    <span className="break-all font-mono text-foreground/80">{annotation.pagePath}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <DeviceIcon device={annotation.deviceMode} className="size-3" />
+                      <span>{tDevices(annotation.deviceMode)}</span>
+                      <span className="font-mono tabular-nums">
+                        {annotation.viewportWidth}×{annotation.viewportHeight}
+                      </span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className="inline-flex min-w-0 max-w-full items-center gap-1"
+                      title={annotation.elementText ?? undefined}
+                    >
+                      <span className="shrink-0 font-mono text-[11px] text-foreground/80">
+                        &lt;{annotation.elementTag}&gt;
+                      </span>
+                      {annotation.elementText ? (
+                        <span className="truncate">{annotation.elementText}</span>
+                      ) : null}
+                    </span>
+                  </div>
                 </section>
 
                 <section className="space-y-3">
@@ -646,11 +664,7 @@ export function AnnotationManagementDetailSheet({
                     <span className="tabular-nums">{t('repliesTitle', { count: annotation.replies.length })}</span>
                   </div>
 
-                  {annotation.replies.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground">
-                      {t('repliesEmpty')}
-                    </p>
-                  ) : (
+                  {annotation.replies.length > 0 ? (
                     <div className="space-y-2.5">
                       {annotation.replies.map((reply) => (
                         <ReplyItemRow
@@ -675,7 +689,9 @@ export function AnnotationManagementDetailSheet({
                         />
                       ))}
                     </div>
-                  )}
+                  ) : isReadOnlyArchive ? (
+                    <p className="text-xs text-muted-foreground">{t('repliesEmpty')}</p>
+                  ) : null}
 
                   {!isReadOnlyArchive ? (
                     <div className="rounded-xl border border-border bg-muted/20 p-3">
