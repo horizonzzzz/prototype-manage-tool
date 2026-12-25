@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { BuildJobItem, BuildJobLogItem, BuildJobLogStreamEvent, BuildJobStepItem, BuildJobStepKey } from '@/lib/types';
+import type {
+  BuildJobItem,
+  BuildJobLogItem,
+  BuildJobLogStep,
+  BuildJobLogStreamEvent,
+  BuildJobLogStreamStep,
+  BuildJobStepItem,
+  BuildJobStepKey,
+} from '@/lib/types';
 import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
 import {
   applyBuildJobLogStreamEvent,
@@ -11,28 +19,54 @@ import {
   mergeBuildJobLogSnapshot,
   resolveBuildJobLogRequest,
   resolveActiveBuildJobLogRequest,
+  type BuildJobLogUpdateMode,
 } from '@/lib/ui/build-job-log';
 
-export function useActiveBuildJobLog(
-  activeJobId: number | undefined,
-  activeJob: BuildJobItem | null,
-  selectedLogStepKey: BuildJobStepKey | null,
-  scopeUserId?: string,
-): BuildJobLogItem | null {
-  const [activeJobLog, setActiveJobLog] = useState<BuildJobLogItem | null>(null);
-  const activeSessionKeyRef = useRef<string | null>(null);
-  const logRequest = resolveActiveBuildJobLogRequest(activeJob, selectedLogStepKey);
-  const logStep = logRequest?.logStep;
-  const shouldPoll = logRequest?.shouldPoll ?? false;
-  const shouldStream = logRequest?.shouldStream ?? false;
+export const BUILD_JOB_LOG_POLL_INTERVAL_MS = 1500;
+export const BUILD_JOB_LOG_STREAM_MAX_ERRORS = 3;
+
+export function parseBuildJobLogStreamEvent(data: string): BuildJobLogStreamEvent | null {
+  try {
+    const event = JSON.parse(data) as BuildJobLogStreamEvent | null;
+    if (
+      !event ||
+      typeof event !== 'object' ||
+      !['snapshot', 'chunk', 'status', 'heartbeat'].includes((event as { type?: unknown }).type as string)
+    ) {
+      return null;
+    }
+    return event;
+  } catch {
+    return null;
+  }
+}
+
+type BuildJobLogSubscriptionOptions = {
+  enabled: boolean;
+  jobId: number | undefined;
+  logStep: BuildJobLogStep | null;
+  updateMode: BuildJobLogUpdateMode;
+  scopeUserId?: string;
+};
+
+function useBuildJobLogSubscription({
+  enabled,
+  jobId,
+  logStep,
+  updateMode,
+  scopeUserId,
+}: BuildJobLogSubscriptionOptions): BuildJobLogItem | null {
+  const [log, setLog] = useState<BuildJobLogItem | null>(null);
+  const sessionKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!activeJobId || !logStep) {
-      setActiveJobLog(null);
-      activeSessionKeyRef.current = null;
+    if (!enabled || !jobId || !logStep) {
+      setLog(null);
+      sessionKeyRef.current = null;
       return;
     }
-    const currentJobId = activeJobId;
+
+    const currentJobId = jobId;
     const currentLogStep = logStep;
     const currentSessionKey = getBuildJobTerminalSessionKey(currentJobId, currentLogStep);
 
@@ -40,9 +74,9 @@ export function useActiveBuildJobLog(
     let timer: number | null = null;
     let eventSource: EventSource | null = null;
 
-    if (activeSessionKeyRef.current !== currentSessionKey) {
-      activeSessionKeyRef.current = currentSessionKey;
-      setActiveJobLog(null);
+    if (sessionKeyRef.current !== currentSessionKey) {
+      sessionKeyRef.current = currentSessionKey;
+      setLog(null);
     }
 
     async function loadLog(): Promise<void> {
@@ -51,19 +85,42 @@ export function useActiveBuildJobLog(
           withScopeUserId(`/api/build-jobs/${currentJobId}/logs?step=${currentLogStep}`, scopeUserId),
         );
         if (!cancelled) {
-          setActiveJobLog((current) => mergeBuildJobLogSnapshot(current, payload));
+          setLog((current) => mergeBuildJobLogSnapshot(current, payload));
         }
       } catch {
         if (!cancelled) {
-          setActiveJobLog((current) =>
-            current?.step === currentLogStep ? current : { step: currentLogStep, content: '', exists: false, updatedAt: null },
+          setLog((current) =>
+            current && current.step === currentLogStep
+              ? current
+              : { step: currentLogStep, content: '', exists: false, updatedAt: null },
           );
         }
       }
     }
 
-    if (shouldStream && typeof EventSource !== 'undefined') {
-      const streamStep = currentLogStep as 'install' | 'build';
+    function schedulePoll(delayMs: number): void {
+      if (cancelled) {
+        return;
+      }
+      timer = window.setTimeout(() => {
+        timer = null;
+        void pollOnce();
+      }, delayMs);
+    }
+
+    async function pollOnce(): Promise<void> {
+      if (cancelled) {
+        return;
+      }
+      await loadLog();
+      if (cancelled) {
+        return;
+      }
+      schedulePoll(BUILD_JOB_LOG_POLL_INTERVAL_MS);
+    }
+
+    if (updateMode === 'stream' && typeof EventSource !== 'undefined') {
+      const streamStep = currentLogStep as BuildJobLogStreamStep;
 
       async function connectStream(): Promise<void> {
         await loadLog();
@@ -71,49 +128,88 @@ export function useActiveBuildJobLog(
           return;
         }
 
-        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentJobId, streamStep, scopeUserId));
+        const source = new EventSource(buildBuildJobLogStreamUrl(currentJobId, streamStep, scopeUserId));
+        eventSource = source;
+        let errorCount = 0;
+
         const handleStreamEvent = (messageEvent: MessageEvent<string>) => {
-          if (cancelled) {
+          if (cancelled || eventSource !== source) {
             return;
           }
 
-          const event = JSON.parse(messageEvent.data) as BuildJobLogStreamEvent;
-          setActiveJobLog((current) => applyBuildJobLogStreamEvent(current, event));
+          // 单条损坏事件直接忽略，不能中断后续日志流。
+          const event = parseBuildJobLogStreamEvent(messageEvent.data);
+          if (!event) {
+            return;
+          }
+
+          errorCount = 0;
+          setLog((current) => applyBuildJobLogStreamEvent(current, event));
           if (event.type === 'status' && event.done) {
-            eventSource?.close();
+            source.close();
             eventSource = null;
           }
         };
 
-        eventSource.addEventListener('snapshot', handleStreamEvent as EventListener);
-        eventSource.addEventListener('chunk', handleStreamEvent as EventListener);
-        eventSource.addEventListener('status', handleStreamEvent as EventListener);
-        eventSource.addEventListener('heartbeat', handleStreamEvent as EventListener);
+        source.addEventListener('snapshot', handleStreamEvent as EventListener);
+        source.addEventListener('chunk', handleStreamEvent as EventListener);
+        source.addEventListener('status', handleStreamEvent as EventListener);
+        source.addEventListener('heartbeat', handleStreamEvent as EventListener);
+        source.onerror = () => {
+          if (cancelled || eventSource !== source) {
+            return;
+          }
+          errorCount += 1;
+          if (errorCount >= BUILD_JOB_LOG_STREAM_MAX_ERRORS) {
+            source.close();
+            eventSource = null;
+            // 连续失败后平滑降级为轮询，避免终端日志永久停在旧内容。
+            void pollOnce();
+          }
+        };
       }
 
       void connectStream();
-
-      return () => {
-        cancelled = true;
-        eventSource?.close();
-      };
-    }
-
-    void loadLog();
-    if (shouldPoll) {
-      timer = window.setInterval(() => void loadLog(), 1500);
+    } else if (updateMode === 'poll') {
+      void pollOnce();
+    } else {
+      void loadLog();
     }
 
     return () => {
       cancelled = true;
-      if (timer) {
-        window.clearInterval(timer);
+      if (timer !== null) {
+        window.clearTimeout(timer);
       }
       eventSource?.close();
+      eventSource = null;
     };
-  }, [activeJobId, logStep, scopeUserId, shouldPoll, shouldStream]);
+  }, [enabled, jobId, logStep, updateMode, scopeUserId]);
 
-  return activeJobLog;
+  return log;
+}
+
+export function useActiveBuildJobLog(
+  activeJobId: number | undefined,
+  activeJob: BuildJobItem | null,
+  selectedLogStepKey: BuildJobStepKey | null,
+  scopeUserId?: string,
+): BuildJobLogItem | null {
+  const logRequest = resolveActiveBuildJobLogRequest(activeJob, selectedLogStepKey);
+  const logStep = logRequest?.logStep ?? null;
+  const updateMode: BuildJobLogUpdateMode = logRequest?.shouldStream
+    ? 'stream'
+    : logRequest?.shouldPoll
+      ? 'poll'
+      : 'once';
+
+  return useBuildJobLogSubscription({
+    enabled: Boolean(activeJobId && logStep),
+    jobId: activeJobId,
+    logStep,
+    updateMode,
+    scopeUserId,
+  });
 }
 
 export function useHistoryBuildJobLog(
@@ -122,97 +218,13 @@ export function useHistoryBuildJobLog(
   historySelectedStep: BuildJobStepItem | null,
   scopeUserId?: string,
 ): BuildJobLogItem | null {
-  const [historyJobLog, setHistoryJobLog] = useState<BuildJobLogItem | null>(null);
-  const historySessionKeyRef = useRef<string | null>(null);
   const historyLogRequest = resolveBuildJobLogRequest(historyActiveJob, historySelectedStep?.key ?? null);
-  const historyLogStep = historyLogRequest?.logStep;
-  const historyUpdateMode = historyLogRequest?.updateMode;
-  const historyJobId = historyActiveJob?.id;
 
-  useEffect(() => {
-    if (!historyDrawerOpen || !historyJobId || !historyLogStep) {
-      setHistoryJobLog(null);
-      historySessionKeyRef.current = null;
-      return;
-    }
-    const currentHistoryJobId = historyJobId;
-    const logStep = historyLogStep;
-    const currentSessionKey = getBuildJobTerminalSessionKey(currentHistoryJobId, logStep);
-
-    let cancelled = false;
-    let timer: number | null = null;
-    let eventSource: EventSource | null = null;
-
-    if (historySessionKeyRef.current !== currentSessionKey) {
-      historySessionKeyRef.current = currentSessionKey;
-      setHistoryJobLog(null);
-    }
-
-    async function loadHistoryLog(): Promise<void> {
-      try {
-        const payload = await fetchJson<BuildJobLogItem>(
-          withScopeUserId(`/api/build-jobs/${currentHistoryJobId}/logs?step=${logStep}`, scopeUserId),
-        );
-        if (!cancelled) {
-          setHistoryJobLog((current) => mergeBuildJobLogSnapshot(current, payload));
-        }
-      } catch {
-        if (!cancelled) {
-          setHistoryJobLog((current) => current ?? { step: logStep, content: '', exists: false, updatedAt: null });
-        }
-      }
-    }
-
-    if (historyUpdateMode === 'stream' && typeof EventSource !== 'undefined') {
-      const streamStep = logStep as 'install' | 'build';
-
-      async function connectStream(): Promise<void> {
-        await loadHistoryLog();
-        if (cancelled) {
-          return;
-        }
-
-        eventSource = new EventSource(buildBuildJobLogStreamUrl(currentHistoryJobId, streamStep, scopeUserId));
-        const handleStreamEvent = (messageEvent: MessageEvent<string>) => {
-          if (cancelled) {
-            return;
-          }
-
-          const event = JSON.parse(messageEvent.data) as BuildJobLogStreamEvent;
-          setHistoryJobLog((current) => applyBuildJobLogStreamEvent(current, event));
-          if (event.type === 'status' && event.done) {
-            eventSource?.close();
-            eventSource = null;
-          }
-        };
-
-        eventSource.addEventListener('snapshot', handleStreamEvent as EventListener);
-        eventSource.addEventListener('chunk', handleStreamEvent as EventListener);
-        eventSource.addEventListener('status', handleStreamEvent as EventListener);
-        eventSource.addEventListener('heartbeat', handleStreamEvent as EventListener);
-      }
-
-      void connectStream();
-
-      return () => {
-        cancelled = true;
-        eventSource?.close();
-      };
-    }
-
-    void loadHistoryLog();
-    if (historyUpdateMode === 'poll') {
-      timer = window.setInterval(() => void loadHistoryLog(), 1500);
-    }
-
-    return () => {
-      cancelled = true;
-      if (timer) {
-        window.clearInterval(timer);
-      }
-      eventSource?.close();
-    };
-  }, [historyDrawerOpen, historyJobId, historyLogStep, historyUpdateMode, scopeUserId]);
-
-  return historyJobLog;
+  return useBuildJobLogSubscription({
+    enabled: historyDrawerOpen,
+    jobId: historyActiveJob?.id,
+    logStep: historyLogRequest?.logStep ?? null,
+    updateMode: historyLogRequest?.updateMode ?? 'once',
+    scopeUserId,
+  });
 }
