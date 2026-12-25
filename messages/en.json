@@ -2,7 +2,14 @@
   "common": {
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "processing": "Processing..."
+    "processing": "Processing...",
+    "apiErrors": {
+      "payloadTooLarge": "The upload is too large. Reduce the file size and try again.",
+      "badGateway": "The service is temporarily unavailable (gateway error). Try again later.",
+      "serviceUnavailable": "The service is temporarily unavailable. Try again later.",
+      "gatewayTimeout": "The request timed out. Try again later.",
+      "invalidJson": "The server returned an unreadable response. Try again later."
+    }
   },
   "languageSwitcher": {
     "label": "Language",
@@ -11,6 +18,7 @@
   },
   "workspaceShell": {
     "toggleMenu": "Toggle menu",
+    "navigationTitle": "Navigation menu",
     "nav": {
       "admin": "Prototypes",
       "preview": "Previews",
@@ -207,6 +215,9 @@
     "selectZip": "Choose zip file",
     "selectFolder": "Choose folder",
     "packaging": "Packaging folder...",
+    "packagingReading": "Reading files {completed} / {total}...",
+    "packagingCompressing": "Compressing files...",
+    "cancelPackaging": "Cancel packaging",
     "folderSummary": "{folderName} (folder, {fileCount} files) → {zipName}",
     "folderSkippedHint": "Skipped {skippedCount} ignored item(s)",
     "remove": "Remove file",
@@ -218,7 +229,8 @@
       "tooManyFiles": "The folder exceeds the file count limit (maximum {maxFiles} files).",
       "maxDepthExceeded": "The folder nesting is too deep (maximum {maxDepth} levels).",
       "exceedsMaxSize": "The packaged zip exceeds the {maxMb}MB limit. Remove large unnecessary files and try again.",
-      "readFailed": "Failed to read the folder. Try again or compress it as a zip manually."
+      "readFailed": "Failed to read the folder. Try again or compress it as a zip manually.",
+      "cancelled": "Folder packaging was cancelled."
     }
   },
   "buildHistory": {
@@ -266,7 +278,8 @@
       "uploadFailed": "Upload failed",
       "cancel": "Cancel",
       "uploading": "Uploading...",
-      "submit": "Start upload"
+      "submit": "Start upload",
+      "uploadingProgress": "Uploading {progress}%..."
     },
     "productListPage": {
       "createSuccess": "Product created",
@@ -355,7 +368,10 @@
         "uploadFailed": "Upload failed",
         "refreshFailed": "Failed to refresh product details",
         "deleteFailed": "Failed to delete version",
-        "loadFailed": "Failed to load product details"
+        "loadFailed": "Failed to load product details",
+        "uploadTimeout": "Upload timed out. Check your network and try again.",
+        "defaultFailed": "Failed to set the default version",
+        "offlineFailed": "Failed to take the version offline"
       }
     }
   },

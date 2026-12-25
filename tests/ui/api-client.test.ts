@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { ApiClientError, fetchJson, isApiClientError, withScopeUserId } from '@/lib/ui/api-client';
+import { ApiClientError, fetchJson, isApiClientError, parseApiResponseText, withScopeUserId } from '@/lib/ui/api-client';
 
 describe('api-client', () => {
   afterEach(() => {
@@ -58,5 +58,36 @@ describe('api-client', () => {
 
   test('returns the original url when scopeUserId is absent', () => {
     expect(withScopeUserId('/api/products')).toBe('/api/products');
+  });
+  test('maps non-JSON gateway responses to ApiClientError codes with their HTTP status', async () => {
+    const cases = [
+      [413, 'payload_too_large'],
+      [502, 'bad_gateway'],
+      [503, 'service_unavailable'],
+      [504, 'gateway_timeout'],
+    ] as const;
+
+    for (const [status, code] of cases) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status,
+          text: async () => '<html><body>gateway error</body></html>',
+        }),
+      );
+
+      await expect(fetchJson('/api/products')).rejects.toMatchObject({
+        name: 'ApiClientError',
+        status,
+        code,
+      });
+    }
+  });
+
+  test('reports invalid JSON success responses with the invalid_json code', () => {
+    expect(() => parseApiResponseText('<html>not json</html>', 200)).toThrowError(
+      expect.objectContaining({ name: 'ApiClientError', status: 200, code: 'invalid_json' }),
+    );
   });
 });

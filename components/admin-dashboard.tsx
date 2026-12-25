@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
@@ -17,8 +17,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { useRouter } from '@/i18n/navigation';
-import type { ApiResponse, BuildJobItem, BuildJobStepKey, ProductVersionItem } from '@/lib/types';
-import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
+import type { BuildJobItem, BuildJobStepKey, ProductVersionItem } from '@/lib/types';
+import { fetchJson, getApiClientErrorFallbackKey, isApiClientError, parseApiResponseText, withScopeUserId } from '@/lib/ui/api-client';
 import {
   getBuildJobTerminalSessionKey,
   getBuildJobLogStep,
@@ -29,6 +29,12 @@ import {
 
 const ITEMS_PER_PAGE = 10;
 
+class UploadAbortError extends Error {
+  constructor() {
+    super('Upload cancelled');
+    this.name = 'UploadAbortError';
+  }
+}
 function triggerVersionDownload(versionId: number, scopeUserId?: string): void {
   if (typeof document === 'undefined') {
     return;
@@ -51,6 +57,7 @@ interface AdminDashboardProps {
 
 export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashboardProps) {
   const t = useTranslations('admin.dashboard');
+  const tCommon = useTranslations('common');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
   const { activeJob, activeJobId, activateJob, jobs, loadError, loading, productDetail, productMissing, refreshCurrent } =
@@ -58,6 +65,8 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   const [selectedLogStepKey, setSelectedLogStepKey] = useState<BuildJobStepKey | null>(null);
   const [versionPage, setVersionPage] = useState(1);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [packagingFolder, setPackagingFolder] = useState(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [buildProgressDialogOpen, setBuildProgressDialogOpen] = useState(false);
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
@@ -68,19 +77,54 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   const [selectedUploadFile, setSelectedUploadFile] = useState<File | null>(null);
   const [versionToDelete, setVersionToDelete] = useState<ProductVersionItem | null>(null);
   const [confirmingAction, setConfirmingAction] = useState<'version' | null>(null);
-
+  const [pendingVersionAction, setPendingVersionAction] = useState<{
+    versionId: number;
+    action: 'setDefault' | 'offline' | 'delete';
+  } | null>(null);
+  const xhrRef = useRef<XMLHttpRequest | null>(null);
   const uploadForm = useForm<UploadFormValues>({
     resolver: zodResolver(createUploadFormSchema((key) => tValidation(key))),
     defaultValues: { version: '', title: '', remark: '' },
   });
 
+  function abortActiveUpload(): void {
+    const xhr = xhrRef.current;
+    if (!xhr) {
+      return;
+    }
+    xhrRef.current = null;
+    xhr.abort();
+  }
+
+  function resolveApiError(error: unknown, fallback: string): string {
+    if (isApiClientError(error)) {
+      const fallbackKey = getApiClientErrorFallbackKey(error.code);
+      if (fallbackKey) {
+        return tCommon(fallbackKey as never);
+      }
+      return error.message || fallback;
+    }
+    return error instanceof Error && error.message ? error.message : fallback;
+  }
+
   function resetUploadFormState(): void {
     uploadForm.reset();
     setSelectedUploadFile(null);
     setUploadError(undefined);
+    setUploadProgress(0);
+    setPackagingFolder(false);
     setUploading(false);
   }
 
+  function cancelUpload(): void {
+    const xhr = xhrRef.current;
+    if (!xhr) {
+      setUploading(false);
+      setUploadProgress(0);
+      return;
+    }
+    xhr.abort();
+  }
   function closeBuildLogDialog(): void {
     setBuildProgressDialogOpen(false);
     setHistoryDrawerOpen(false);
@@ -90,6 +134,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   }
 
   useEffect(() => {
+    abortActiveUpload();
     setVersionPage(1);
     setSelectedLogStepKey(null);
     setUploadDialogOpen(false);
@@ -97,6 +142,12 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
     resetUploadFormState();
   }, [productKey]);
 
+
+  useEffect(() => {
+    return () => {
+      abortActiveUpload();
+    };
+  }, []);
   useEffect(() => {
     if (!activeJob) {
       setSelectedLogStepKey(null);
@@ -162,10 +213,23 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   const activeJobLog = useActiveBuildJobLog(activeJobId, activeJob, selectedLogStepKey, scopeUserId);
   const historyJobLog = useHistoryBuildJobLog(historyDrawerOpen, historyActiveJob, historySelectedStep, scopeUserId);
 
-  async function requestAction(url: string, successText: string): Promise<void> {
-    await fetchJson(url, { method: url.includes('/default') || url.includes('/offline') ? 'PATCH' : 'DELETE' });
-    toast.success(successText);
-    await refreshCurrent();
+  async function requestAction(
+    url: string,
+    successText: string,
+    options: { versionId: number; action: 'setDefault' | 'offline' | 'delete'; errorText: string },
+  ): Promise<boolean> {
+    setPendingVersionAction({ versionId: options.versionId, action: options.action });
+    try {
+      await fetchJson(url, { method: url.includes('/default') || url.includes('/offline') ? 'PATCH' : 'DELETE' });
+      toast.success(successText);
+      await refreshCurrent();
+      return true;
+    } catch (error) {
+      toast.error(resolveApiError(error, options.errorText));
+      return false;
+    } finally {
+      setPendingVersionAction(null);
+    }
   }
 
   function openBuildHistory(item: ProductVersionItem): void {
@@ -197,6 +261,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
       }
 
       setUploading(true);
+      setUploadProgress(0);
       const formData = new FormData();
       formData.set('productKey', productKey);
       formData.set('version', values.version);
@@ -209,32 +274,49 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        xhrRef.current = xhr;
         xhr.open('POST', withScopeUserId('/api/versions/upload', scopeUserId));
-        xhr.onload = async () => {
-          const payload = JSON.parse(xhr.responseText) as ApiResponse<BuildJobItem>;
-          if (xhr.status >= 400 || !payload.success || !payload.data) {
-            reject(new Error(payload.message || t('errors.uploadFailed')));
-            return;
+        xhr.timeout = 10 * 60 * 1000;
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            setUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
           }
-
-          toast.success(t('uploadStarted'));
-          activateJob(payload.data);
-          setSelectedLogStepKey(getBuildJobLogStep(payload.data.currentStep));
-          setUploadDialogOpen(false);
-          setBuildProgressDialogOpen(true);
-          resetUploadFormState();
-          void refreshCurrent().catch(() => toast.error(t('errors.refreshFailed')));
-          resolve();
+        };
+        xhr.onload = () => {
+          try {
+            const data = parseApiResponseText<BuildJobItem>(xhr.responseText, xhr.status);
+            if (!data) {
+              throw new Error(t('errors.uploadFailed'));
+            }
+            toast.success(t('uploadStarted'));
+            activateJob(data);
+            setSelectedLogStepKey(getBuildJobLogStep(data.currentStep));
+            setUploadDialogOpen(false);
+            setBuildProgressDialogOpen(true);
+            resetUploadFormState();
+            void refreshCurrent().catch(() => toast.error(t('errors.refreshFailed')));
+            resolve();
+          } catch (error) {
+            reject(error);
+          }
         };
         xhr.onerror = () => reject(new Error(t('errors.uploadFailed')));
+        xhr.onabort = () => reject(new UploadAbortError());
+        xhr.ontimeout = () => reject(new Error(t('errors.uploadTimeout')));
         xhr.send(formData);
       });
     } catch (error) {
-      const message = error instanceof Error && error.message ? error.message : t('errors.uploadFailed');
+      if (error instanceof UploadAbortError) {
+        setUploadError(undefined);
+        return;
+      }
+      const message = resolveApiError(error, t('errors.uploadFailed'));
       setUploadError(message);
       toast.error(message);
     } finally {
+      xhrRef.current = null;
       setUploading(false);
+      setUploadProgress(0);
     }
   });
 
@@ -255,7 +337,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   const buildLogTerminalBadge = isActiveBuildLogDialog
     ? buildLogSelectedStep?.key ?? selectedLogStepKey ?? activeJob?.currentStep ?? 'status'
     : buildLogSelectedStep?.key ?? historyStepKey ?? historyActiveJob?.currentStep ?? 'status';
-
+  const isStaleProductDetail = Boolean(productDetail && productDetail.key !== productKey);
   if (productMissing && !loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
@@ -298,17 +380,31 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
         <VersionManagementPanel
           currentPage={currentVersionPage}
           loading={loading}
-          showLoadingState={loading && !productDetail}
+          showLoadingState={loading && (!productDetail || productDetail.key !== productKey)}
           totalPages={totalVersionPages}
           totalVersions={filteredVersions.length}
           versions={paginatedVersions}
+          pendingVersionId={pendingVersionAction?.versionId ?? null}
+          actionsDisabled={isStaleProductDetail}
           onDelete={setVersionToDelete}
           onDownload={(item) => triggerVersionDownload(item.id, scopeUserId)}
           onHistory={openBuildHistory}
           onNextPage={() => setVersionPage((current) => Math.min(totalVersionPages, current + 1))}
-          onOffline={(item) => void requestAction(withScopeUserId(`/api/versions/${item.id}/offline`, scopeUserId), t('offlineSuccess'))}
+          onOffline={(item) =>
+            void requestAction(withScopeUserId(`/api/versions/${item.id}/offline`, scopeUserId), t('offlineSuccess'), {
+              versionId: item.id,
+              action: 'offline',
+              errorText: t('errors.offlineFailed'),
+            })
+          }
           onPreviousPage={() => setVersionPage((current) => Math.max(1, current - 1))}
-          onSetDefault={(item) => void requestAction(withScopeUserId(`/api/versions/${item.id}/default`, scopeUserId), t('defaultUpdated'))}
+          onSetDefault={(item) =>
+            void requestAction(withScopeUserId(`/api/versions/${item.id}/default`, scopeUserId), t('defaultUpdated'), {
+              versionId: item.id,
+              action: 'setDefault',
+              errorText: t('errors.defaultFailed'),
+            })
+          }
           onUploadVersion={() => setUploadDialogOpen(true)}
         />
       </PageShell>
@@ -316,7 +412,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
       <UploadVersionDialog
         open={uploadDialogOpen}
         onOpenChange={(open) => {
-          if (!open && uploading) {
+          if (!open && (uploading || packagingFolder)) {
             return;
           }
           setUploadDialogOpen(open);
@@ -325,13 +421,15 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
           }
         }}
         form={uploadForm}
-        productName={productDetail?.name}
-        selectedProductKey={productKey}
         selectedUploadFile={selectedUploadFile}
         uploadError={uploadError}
         uploading={uploading}
+        uploadProgress={uploadProgress}
+        packagingFolder={packagingFolder}
+        onPackagingChange={setPackagingFolder}
+        onCancelUpload={cancelUpload}
         onCancel={() => {
-          if (!uploading) {
+          if (!uploading && !packagingFolder) {
             setUploadDialogOpen(false);
             resetUploadFormState();
           }
@@ -383,18 +481,22 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
         description={t('deleteVersionDescription')}
         confirmLabel={t('deleteConfirm')}
         confirmVariant="destructive"
-        pending={confirmingAction === 'version'}
+        pending={confirmingAction === 'version' || pendingVersionAction?.action === 'delete'}
         onConfirm={async () => {
           if (!versionToDelete) {
             return;
           }
 
+          setConfirmingAction('version');
           try {
-            setConfirmingAction('version');
-            await requestAction(withScopeUserId(`/api/versions/${versionToDelete.id}`, scopeUserId), t('deleteSuccess'));
-            setVersionToDelete(null);
-          } catch (error) {
-            toast.error(t('errors.deleteFailed'));
+            const succeeded = await requestAction(
+              withScopeUserId(`/api/versions/${versionToDelete.id}`, scopeUserId),
+              t('deleteSuccess'),
+              { versionId: versionToDelete.id, action: 'delete', errorText: t('errors.deleteFailed') },
+            );
+            if (succeeded) {
+              setVersionToDelete(null);
+            }
           } finally {
             setConfirmingAction(null);
           }

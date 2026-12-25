@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { McpApiKeyItem } from '@/lib/types';
-import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
+import { fetchJson, getApiClientErrorFallbackKey, isApiClientError, withScopeUserId } from '@/lib/ui/api-client';
 import { copyText } from '@/lib/ui/preview-link';
 
 type AvailableProduct = {
@@ -76,7 +76,7 @@ function renderCodeBlock(language: string, value: string) {
   return [`\`\`\`${language}`, value, '```'].join('\n');
 }
 
-function renderJsonBlock(value: object) {
+function renderJsonBlock(value: Record<string, unknown>) {
   return renderCodeBlock('json', JSON.stringify(value, null, 2));
 }
 
@@ -240,13 +240,20 @@ export function McpKeysSettings({
 
   const allSelected = availableProducts.length > 0 && selectedProductIds.length === availableProducts.length;
 
-  async function copyToken(token: string) {
-    try {
-      await navigator.clipboard.writeText(token);
-      toast.success(t('mcpTokenCopied'));
-    } catch {
-      toast.error(t('mcpTokenCopyFailed'));
+  function resolveApiError(error: unknown, fallback: string): string {
+    if (isApiClientError(error)) {
+      const fallbackKey = getApiClientErrorFallbackKey(error.code);
+      if (fallbackKey) {
+        return tCommon(fallbackKey as never);
+      }
+      return error.message || fallback;
     }
+    return error instanceof Error && error.message ? error.message : fallback;
+  }
+
+  async function copyToken(token: string) {
+    const copied = await copyText(token);
+    copied ? toast.success(t('mcpTokenCopied')) : toast.error(t('mcpTokenCopyFailed'));
   }
 
   async function copyHelpCode(value: string) {
@@ -301,7 +308,7 @@ export function McpKeysSettings({
       resetCreateForm();
       toast.success(t('mcpCreateSuccess'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('mcpCreateError'));
+      toast.error(resolveApiError(error, t('mcpCreateError')));
       setSubmitting(false);
     }
   }
@@ -320,7 +327,7 @@ export function McpKeysSettings({
       setDeleteTarget(null);
       toast.success(t('mcpDeleteSuccess'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('mcpDeleteError'));
+      toast.error(resolveApiError(error, t('mcpDeleteError')));
     } finally {
       setDeleting(false);
     }

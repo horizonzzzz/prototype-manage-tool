@@ -1,7 +1,6 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle2, CircleDashed, Download, MoreHorizontal, Power, PowerOff, Star, TerminalSquare, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleDashed, MoreHorizontal, Power, PowerOff, Star, TerminalSquare, Trash2, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { DataTableFrame, DataTableStatusRow } from '@/components/patterns/data-table-card';
@@ -54,6 +53,8 @@ function VersionStatusBadge({ status }: { status: string }) {
 
 type VersionListContentProps = {
   versions: ProductVersionItem[];
+  actionsDisabled?: boolean;
+  pendingVersionId?: number | null;
   onHistory: (item: ProductVersionItem) => void;
   onDownload: (item: ProductVersionItem) => void;
   onSetDefault: (item: ProductVersionItem) => void;
@@ -63,6 +64,8 @@ type VersionListContentProps = {
 
 export function VersionListContent({
   versions,
+  actionsDisabled = false,
+  pendingVersionId = null,
   onHistory,
   onDownload,
   onSetDefault,
@@ -72,15 +75,15 @@ export function VersionListContent({
   const t = useTranslations('admin.versionList');
 
   return (
-    <DataTableFrame scrollable={false}>
-      <Table className="table-fixed">
+    <DataTableFrame>
+      <Table className="min-w-[680px] table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead className="w-[18%]">{t('columns.version')}</TableHead>
             <TableHead className="w-[16%]">{t('columns.status')}</TableHead>
             <TableHead>{t('columns.description')}</TableHead>
             <TableHead className="w-[18%]">{t('columns.createdAt')}</TableHead>
-            <TableHead className="w-[12%] text-right">{t('columns.actions')}</TableHead>
+            <TableHead className="w-[88px] min-w-[88px] text-right">{t('columns.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -106,6 +109,7 @@ export function VersionListContent({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
+                      disabled={actionsDisabled}
                       onClick={() => onHistory(item)}
                       title={t('history')}
                       aria-label={t('history')}
@@ -119,22 +123,28 @@ export function VersionListContent({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem disabled={!item.downloadable} onSelect={() => onDownload(item)}>
-                          <Download className="mr-2 size-4" />
+                        <DropdownMenuItem disabled={actionsDisabled || !item.downloadable} onSelect={() => onDownload(item)}>
                           {t('download')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          disabled={!isVersionActionEnabled('setDefault', item)}
+                          disabled={actionsDisabled || pendingVersionId === item.id || !isVersionActionEnabled('setDefault', item)}
                           onSelect={() => onSetDefault(item)}
                         >
                           <Star className="mr-2 size-4" />
                           {t('setDefault')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem disabled={!isVersionActionEnabled('offline', item)} onSelect={() => onOffline(item)}>
+                        <DropdownMenuItem
+                          disabled={actionsDisabled || pendingVersionId === item.id || !isVersionActionEnabled('offline', item)}
+                          onSelect={() => onOffline(item)}
+                        >
                           <Power className="mr-2 size-4" />
                           {t('offline')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(item)}>
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          disabled={actionsDisabled || pendingVersionId === item.id}
+                          onSelect={() => onDelete(item)}
+                        >
                           <Trash2 className="mr-2 size-4" />
                           {t('delete')}
                         </DropdownMenuItem>

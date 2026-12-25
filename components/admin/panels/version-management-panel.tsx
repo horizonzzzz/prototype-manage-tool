@@ -9,8 +9,10 @@ import { Button } from '@/components/ui/button';
 import type { ProductVersionItem } from '@/lib/types';
 
 type VersionManagementPanelProps = {
+  actionsDisabled?: boolean;
   currentPage: number;
   loading: boolean;
+  pendingVersionId?: number | null;
   showLoadingState: boolean;
   totalPages: number;
   totalVersions: number;
@@ -26,8 +28,10 @@ type VersionManagementPanelProps = {
 };
 
 export function VersionManagementPanel({
+  actionsDisabled = false,
   currentPage,
   loading,
+  pendingVersionId = null,
   showLoadingState,
   totalPages,
   totalVersions,
@@ -75,6 +79,8 @@ export function VersionManagementPanel({
       ) : (
         <VersionListContent
           versions={versions}
+          actionsDisabled={actionsDisabled}
+          pendingVersionId={pendingVersionId}
           onHistory={onHistory}
           onDownload={onDownload}
           onSetDefault={onSetDefault}

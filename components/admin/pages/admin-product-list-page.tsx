@@ -11,7 +11,7 @@ import { ProductCreateDialog } from '@/components/admin/dialogs/product-create-d
 import { createProductSchema, type CreateProductFormValues } from '@/components/admin/forms/form-schemas';
 import { AdminProductList } from '@/components/admin/panels/admin-product-list';
 import { useRouter } from '@/i18n/navigation';
-import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
+import { fetchJson, getApiClientErrorFallbackKey, isApiClientError, withScopeUserId } from '@/lib/ui/api-client';
 import { buildAdminHref } from '@/lib/ui/navigation';
 import { filterProductsBySearch, paginateProducts } from '@/lib/ui/admin-product-list-view';
 import type { ProductListItem } from '@/lib/types';
@@ -27,6 +27,7 @@ interface AdminProductListPageProps {
 
 export function AdminProductListPage({ initialProducts, scopeUserId, embedded = false, detailHrefBuilder }: AdminProductListPageProps) {
   const t = useTranslations('admin.productListPage');
+  const tCommon = useTranslations('common');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
@@ -61,6 +62,17 @@ export function AdminProductListPage({ initialProducts, scopeUserId, embedded = 
     }
   }, [currentPage, paginatedProducts.page]);
 
+  function resolveApiError(error: unknown, fallback: string): string {
+    if (isApiClientError(error)) {
+      const fallbackKey = getApiClientErrorFallbackKey(error.code);
+      if (fallbackKey) {
+        return tCommon(fallbackKey as never);
+      }
+      return error.message || fallback;
+    }
+    return error instanceof Error && error.message ? error.message : fallback;
+  }
+
   const isFiltering = search !== deferredSearch;
 
   const createProduct = form.handleSubmit(async (values) => {
@@ -76,7 +88,7 @@ export function AdminProductListPage({ initialProducts, scopeUserId, embedded = 
       toast.success(t('createSuccess'));
       router.push(detailHrefBuilder ? detailHrefBuilder(created.key) : buildAdminHref(created.key));
     } catch (error) {
-      toast.error(t('createError'));
+      toast.error(resolveApiError(error, t('createError')));
     }
   });
 
@@ -92,7 +104,7 @@ export function AdminProductListPage({ initialProducts, scopeUserId, embedded = 
       toast.success(t('deleteSuccess'));
       setProductToDelete(null);
     } catch (error) {
-      toast.error(t('deleteError'));
+      toast.error(resolveApiError(error, t('deleteError')));
     } finally {
       setDeleting(false);
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEventHandler } from 'react';
+import { type FormEventHandler } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslations } from 'next-intl';
 
@@ -14,11 +14,13 @@ import type { UploadFormValues } from '@/components/admin/forms/form-schemas';
 
 type UploadVersionFormProps = {
   form: UseFormReturn<UploadFormValues>;
-  productName?: string;
-  selectedProductKey?: string;
   selectedUploadFile: File | null;
   uploadError?: string;
   uploading: boolean;
+  uploadProgress: number;
+  packagingFolder: boolean;
+  onPackagingChange: (busy: boolean) => void;
+  onCancelUpload: () => void;
   onCancel: () => void;
   onFileChange: (file: File | null) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
@@ -26,17 +28,18 @@ type UploadVersionFormProps = {
 
 export function UploadVersionForm({
   form,
-  productName,
-  selectedProductKey,
   selectedUploadFile,
   uploadError,
   uploading,
+  uploadProgress,
+  packagingFolder,
+  onPackagingChange,
+  onCancelUpload,
   onCancel,
   onFileChange,
   onSubmit,
 }: UploadVersionFormProps) {
   const t = useTranslations('admin.uploadVersionForm');
-  const [packagingFolder, setPackagingFolder] = useState(false);
   const submitDisabled = uploading || packagingFolder;
 
   return (
@@ -58,7 +61,7 @@ export function UploadVersionForm({
           file={selectedUploadFile}
           onFileChange={onFileChange}
           disabled={uploading}
-          onBusyChange={setPackagingFolder}
+          onBusyChange={onPackagingChange}
         />
       </FormField>
 
@@ -70,11 +73,11 @@ export function UploadVersionForm({
       ) : null}
 
       <div className="flex items-center justify-end gap-2 border-t border-[color:var(--border)] pt-4">
-        <Button type="button" variant="secondary" onClick={onCancel} disabled={submitDisabled}>
+        <Button type="button" variant="secondary" onClick={uploading ? onCancelUpload : onCancel} disabled={packagingFolder}>
           {t('cancel')}
         </Button>
         <Button type="submit" disabled={submitDisabled}>
-          {uploading ? t('uploading') : t('submit')}
+          {uploading ? t('uploadingProgress', { progress: uploadProgress }) : t('submit')}
         </Button>
       </div>
     </form>

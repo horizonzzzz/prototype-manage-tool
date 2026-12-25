@@ -2,7 +2,14 @@
   "common": {
     "cancel": "取消",
     "confirm": "确认",
-    "processing": "处理中..."
+    "processing": "处理中...",
+    "apiErrors": {
+      "payloadTooLarge": "上传内容过大，请减小文件后重试",
+      "badGateway": "服务暂时不可用（网关错误），请稍后重试",
+      "serviceUnavailable": "服务暂时不可用，请稍后重试",
+      "gatewayTimeout": "请求超时，请稍后重试",
+      "invalidJson": "服务端返回了无法解析的响应，请稍后重试"
+    }
   },
   "languageSwitcher": {
     "label": "语言",
@@ -11,6 +18,7 @@
   },
   "workspaceShell": {
     "toggleMenu": "切换菜单",
+    "navigationTitle": "导航菜单",
     "nav": {
       "admin": "原型管理",
       "preview": "原型预览",
@@ -207,6 +215,9 @@
     "selectZip": "选择 zip 文件",
     "selectFolder": "选择文件夹",
     "packaging": "正在整理文件夹…",
+    "packagingReading": "正在读取文件 {completed} / {total}…",
+    "packagingCompressing": "正在压缩文件…",
+    "cancelPackaging": "取消打包",
     "folderSummary": "{folderName}（文件夹，{fileCount} 个文件）→ {zipName}",
     "folderSkippedHint": "已自动跳过 {skippedCount} 项无关文件或目录",
     "remove": "移除文件",
@@ -218,7 +229,8 @@
       "tooManyFiles": "文件夹内文件数量超过上限（最多 {maxFiles} 个文件）。",
       "maxDepthExceeded": "文件夹目录层级过深（最多 {maxDepth} 层）。",
       "exceedsMaxSize": "打包后的 zip 超过 {maxMb}MB 上限，请清理无关大文件后重试。",
-      "readFailed": "读取文件夹失败，请重试或手动压缩为 zip 后上传。"
+      "readFailed": "读取文件夹失败，请重试或手动压缩为 zip 后上传。",
+      "cancelled": "已取消文件夹打包。"
     }
   },
   "buildHistory": {
@@ -266,7 +278,8 @@
       "uploadFailed": "上传失败",
       "cancel": "取消",
       "uploading": "正在上传...",
-      "submit": "开始上传"
+      "submit": "开始上传",
+      "uploadingProgress": "正在上传 {progress}%..."
     },
     "productListPage": {
       "createSuccess": "产品创建成功",
@@ -355,7 +368,10 @@
         "uploadFailed": "上传失败",
         "refreshFailed": "刷新产品详情失败",
         "deleteFailed": "版本删除失败",
-        "loadFailed": "加载产品详情失败"
+        "loadFailed": "加载产品详情失败",
+        "uploadTimeout": "上传超时，请检查网络后重试",
+        "defaultFailed": "设为默认版本失败",
+        "offlineFailed": "下线版本失败"
       }
     }
   },

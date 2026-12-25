@@ -1,4 +1,4 @@
-import { zipSync, type Zippable } from 'fflate';
+import { zip, type AsyncZippable } from 'fflate';
 
 export const DEFAULT_UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
 export const MAX_FOLDER_DEPTH = 32;
@@ -19,6 +19,12 @@ export type FolderZipResult = {
   skippedCount: number;
 };
 
+export type FolderZipProgress = {
+  phase: 'reading' | 'compressing';
+  completed: number;
+  total: number;
+};
+
 export type FolderUploadErrorCode =
   | 'multiple_items'
   | 'unsupported_file'
@@ -27,6 +33,7 @@ export type FolderUploadErrorCode =
   | 'too_many_files'
   | 'max_depth_exceeded'
   | 'exceeds_max_size'
+  | 'aborted'
   | 'read_failed';
 
 export class FolderUploadError extends Error {
@@ -47,6 +54,9 @@ export type PackageFolderOptions = {
   maxFiles?: number;
   maxDepth?: number;
   initialSkippedCount?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: FolderZipProgress) => void;
+  maxUncompressedBytes?: number;
 };
 
 export function normalizeRelativePath(rawPath: string): string {
@@ -114,6 +124,12 @@ export function collectEntriesFromFileList(fileList: FileList | File[]): FolderF
   }));
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new FolderUploadError('aborted', 'Folder packaging cancelled');
+  }
+}
+
 export async function packageFolderEntriesToZip(
   entries: FolderFileEntry[],
   options: PackageFolderOptions = {},
@@ -121,6 +137,7 @@ export async function packageFolderEntriesToZip(
   const maxBytes = options.maxBytes ?? DEFAULT_UPLOAD_MAX_BYTES;
   const maxFiles = options.maxFiles ?? MAX_FOLDER_FILES;
   const maxDepth = options.maxDepth ?? MAX_FOLDER_DEPTH;
+  const maxUncompressedBytes = options.maxUncompressedBytes ?? maxBytes * 5;
   let skippedCount = options.initialSkippedCount ?? 0;
 
   if (entries.length === 0) {
@@ -158,23 +175,58 @@ export async function packageFolderEntriesToZip(
     throw new FolderUploadError('no_uploadable_files', 'No uploadable files found in folder');
   }
 
+  throwIfAborted(options.signal);
+
+  const maxMb = Math.round(maxBytes / (1024 * 1024));
+  const totalBytes = validEntries.reduce((sum, item) => sum + item.file.size, 0);
+  if (totalBytes > maxUncompressedBytes) {
+    throw new FolderUploadError('exceeds_max_size', `Archive exceeds ${maxMb}MB limit`, { maxMb });
+  }
+
   const folderName = options.folderName
     ? sanitizeFolderArchiveBaseName(options.folderName)
     : extractFolderName(validEntries.map((item) => ({ relativePath: item.normalizedPath, file: item.file })));
 
-  const zipInput: Zippable = {};
+  const zipInput: AsyncZippable = {};
+  let loadedBytes = 0;
+  options.onProgress?.({ phase: 'reading', completed: 0, total: totalBytes });
+
   for (const item of validEntries) {
+    throwIfAborted(options.signal);
     const buffer = await item.file.arrayBuffer();
+    throwIfAborted(options.signal);
+    loadedBytes += buffer.byteLength;
+    if (loadedBytes > maxUncompressedBytes) {
+      throw new FolderUploadError('exceeds_max_size', `Archive exceeds ${maxMb}MB limit`, { maxMb });
+    }
     zipInput[item.normalizedPath] = new Uint8Array(buffer);
+    options.onProgress?.({ phase: 'reading', completed: loadedBytes, total: totalBytes });
   }
 
-  const zipped = zipSync(zipInput, { level: 6 });
+  throwIfAborted(options.signal);
+  options.onProgress?.({ phase: 'compressing', completed: 0, total: validEntries.length });
+
+  const zipped = await new Promise<Uint8Array>((resolve, reject) => {
+    zip(zipInput, { level: 6 }, (error: Error | null, data: Uint8Array) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve(data);
+    });
+  });
+
+  throwIfAborted(options.signal);
+  options.onProgress?.({ phase: 'compressing', completed: validEntries.length, total: validEntries.length });
+
   if (zipped.byteLength > maxBytes) {
-    const maxMb = Math.round(maxBytes / (1024 * 1024));
     throw new FolderUploadError('exceeds_max_size', `Archive exceeds ${maxMb}MB limit`, { maxMb });
   }
 
-  const zipFile = new File([zipped], `${folderName}.zip`, { type: 'application/zip' });
+  const zipBytes = new Uint8Array(zipped.byteLength);
+  zipBytes.set(zipped);
+  const zipFile = new File([zipBytes.buffer], `${folderName}.zip`, { type: 'application/zip' });
   return {
     zipFile,
     folderName,

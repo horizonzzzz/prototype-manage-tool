@@ -245,4 +245,25 @@ describe('folder-upload helpers', () => {
 
     expect(resolveDropSelection(dirTransfer)).toEqual({ kind: 'directory', entry: dirEntry });
   });
+  test('supports abort signals and reports packaging progress', async () => {
+    const entries = [
+      { relativePath: 'my-proto/index.html', file: createTextFile('index.html', '<!doctype html>') },
+      { relativePath: 'my-proto/assets/app.js', file: createTextFile('app.js', 'console.log(1)') },
+    ];
+    const progress: Array<{ phase: string; completed: number; total: number }> = [];
+    const result = await packageFolderEntriesToZip(entries, { onProgress: (item) => progress.push(item) });
+
+    expect(result.zipFile.name).toBe('my-proto.zip');
+    const readingProgress = progress.filter((item) => item.phase === 'reading');
+    expect(readingProgress.length).toBeGreaterThan(0);
+    expect(readingProgress.at(-1)?.completed).toBe(readingProgress.at(-1)?.total);
+    expect(progress.some((item) => item.phase === 'compressing')).toBe(true);
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(packageFolderEntriesToZip(entries, { signal: controller.signal })).rejects.toMatchObject({
+      name: 'FolderUploadError',
+      code: 'aborted',
+    });
+  });
 });

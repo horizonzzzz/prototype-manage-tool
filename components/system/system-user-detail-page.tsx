@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { SystemUserDetail } from '@/lib/types';
-import { fetchJson } from '@/lib/ui/api-client';
+import { fetchJson, getApiClientErrorFallbackKey, isApiClientError } from '@/lib/ui/api-client';
 import { resolveSettingsErrorTranslationKey } from '@/lib/ui/settings-errors';
 
 
@@ -39,6 +39,7 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
   const t = useTranslations('system.userDetail');
   const tSystem = useTranslations('system');
   const tSettings = useTranslations('settings');
+  const tCommon = useTranslations('common');
   const [detail, setDetail] = useState(initialDetail);
   const [activeTab, setActiveTab] = useState<DetailTab>('profile');
 
@@ -64,13 +65,21 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
     };
   }, [selectedAvatar, detail.image]);
 
-  function resolveErrorMessage(message: string | undefined, fallbackKey: 'saveError') {
-    if (!message) {
-      return t(`profile.${fallbackKey}`);
+  function resolveErrorMessage(error: unknown, fallback: string): string {
+    const message = error instanceof Error ? error.message : undefined;
+    const settingsKey = resolveSettingsErrorTranslationKey(message);
+    if (settingsKey) {
+      return tSettings(settingsKey as never);
     }
 
-    const key = resolveSettingsErrorTranslationKey(message);
-    return key ? tSettings(key as never) : message;
+    if (isApiClientError(error)) {
+      const fallbackKey = getApiClientErrorFallbackKey(error.code);
+      if (fallbackKey) {
+        return tCommon(fallbackKey as never);
+      }
+    }
+
+    return message || fallback;
   }
 
   function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
@@ -106,7 +115,7 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
       setSelectedAvatar(null);
       toast.success(t('profile.saved'));
     } catch (error) {
-      toast.error(resolveErrorMessage(error instanceof Error ? error.message : undefined, 'saveError'));
+      toast.error(resolveErrorMessage(error, t('profile.saveError')));
     } finally {
       setProfilePending(false);
     }
@@ -124,9 +133,7 @@ export function SystemUserDetailPage({ initialDetail, mcpEndpointUrl }: SystemUs
       setConfirmPassword('');
       toast.success(t('password.saved'));
     } catch (error) {
-      const message = error instanceof Error ? error.message : undefined;
-      const key = resolveSettingsErrorTranslationKey(message);
-      toast.error(key ? tSettings(key as never) : message || t('password.saveError'));
+      toast.error(resolveErrorMessage(error, t('password.saveError')));
     } finally {
       setPasswordPending(false);
     }

@@ -11,6 +11,7 @@ import {
   collectEntriesFromFileList,
   DEFAULT_UPLOAD_MAX_BYTES,
   FolderUploadError,
+  type FolderZipProgress,
   isZipFileName,
   packageFolderEntriesToZip,
   resolveDropSelection,
@@ -57,8 +58,10 @@ export function FileDropzone({
   const zipInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const operationIdRef = useRef(0);
+  const packagingAbortRef = useRef<AbortController | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isPackaging, setIsPackaging] = useState(false);
+  const [packagingProgress, setPackagingProgress] = useState<FolderZipProgress | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [folderMeta, setFolderMeta] = useState<FolderMetadata | null>(null);
 
@@ -73,6 +76,8 @@ export function FileDropzone({
   useEffect(() => {
     return () => {
       operationIdRef.current += 1;
+      packagingAbortRef.current?.abort();
+      packagingAbortRef.current = null;
     };
   }, []);
 
@@ -93,6 +98,8 @@ export function FileDropzone({
           return t('errors.maxDepthExceeded', { maxDepth: error.detail?.maxDepth ?? 32 });
         case 'exceeds_max_size':
           return t('errors.exceedsMaxSize', { maxMb: error.detail?.maxMb ?? Math.round(maxBytes / (1024 * 1024)) });
+        case 'aborted':
+          return t('errors.cancelled');
         case 'read_failed':
           return t('errors.readFailed');
       }
@@ -101,9 +108,16 @@ export function FileDropzone({
     return t('errors.readFailed');
   }
 
+  function abortPackaging() {
+    packagingAbortRef.current?.abort();
+    packagingAbortRef.current = null;
+  }
+
   function clearSelection() {
     operationIdRef.current += 1;
+    abortPackaging();
     setIsPackaging(false);
+    setPackagingProgress(null);
     setLocalError(null);
     setFolderMeta(null);
     onFileChange(null);
@@ -111,7 +125,9 @@ export function FileDropzone({
 
   function handleZipSelected(nextFile: File | null) {
     operationIdRef.current += 1;
+    abortPackaging();
     setIsPackaging(false);
+    setPackagingProgress(null);
     setFolderMeta(null);
 
     if (!nextFile) {
@@ -125,9 +141,15 @@ export function FileDropzone({
       return;
     }
 
+    if (nextFile.size > maxBytes) {
+      setLocalError(t('errors.exceedsMaxSize', { maxMb: Math.round(maxBytes / (1024 * 1024)) }));
+      return;
+    }
+
     setLocalError(null);
     onFileChange(nextFile);
   }
+
 
   async function runFolderPackaging(
     task: () => Promise<{
@@ -138,15 +160,28 @@ export function FileDropzone({
   ) {
     const operationId = operationIdRef.current + 1;
     operationIdRef.current = operationId;
+    abortPackaging();
+    const controller = new AbortController();
+    packagingAbortRef.current = controller;
     setLocalError(null);
     setIsPackaging(true);
+    setPackagingProgress(null);
 
     try {
       const { entries, folderName, initialSkippedCount } = await task();
+      if (operationIdRef.current !== operationId) {
+        return;
+      }
       const result = await packageFolderEntriesToZip(entries, {
         folderName,
         maxBytes,
         initialSkippedCount,
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (operationIdRef.current === operationId) {
+            setPackagingProgress(progress);
+          }
+        },
       });
 
       if (operationIdRef.current !== operationId) {
@@ -165,12 +200,38 @@ export function FileDropzone({
         return;
       }
 
+      if (error instanceof FolderUploadError && error.code === 'aborted') {
+        return;
+      }
+
       setLocalError(resolveFolderErrorMessage(error));
     } finally {
       if (operationIdRef.current === operationId) {
+        if (packagingAbortRef.current === controller) {
+          packagingAbortRef.current = null;
+        }
         setIsPackaging(false);
+        setPackagingProgress(null);
       }
     }
+  }
+
+  function cancelPackaging() {
+    operationIdRef.current += 1;
+    abortPackaging();
+    setIsPackaging(false);
+    setPackagingProgress(null);
+    setLocalError(null);
+  }
+
+  let packagingStatusText: string | null = null;
+  if (packagingProgress?.phase === 'reading') {
+    packagingStatusText = t('packagingReading', {
+      completed: formatFileSize(packagingProgress.completed),
+      total: formatFileSize(packagingProgress.total),
+    });
+  } else if (packagingProgress?.phase === 'compressing') {
+    packagingStatusText = t('packagingCompressing');
   }
 
   return (
@@ -180,7 +241,8 @@ export function FileDropzone({
           'flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/30 px-6 py-8 text-center transition-colors',
           !interactionDisabled && 'hover:border-foreground/40 hover:bg-muted/50',
           isDragging && 'border-primary bg-muted/60',
-          interactionDisabled && 'pointer-events-none opacity-60',
+          disabled && 'pointer-events-none opacity-60',
+          isPackaging && 'opacity-80',
         )}
         onDragEnter={(event) => {
           event.preventDefault();
@@ -274,29 +336,40 @@ export function FileDropzone({
         <div className="text-sm font-medium text-foreground">
           {isPackaging ? t('packaging') : t('prompt')}
         </div>
-        <div className="mt-1.5 max-w-xl text-xs leading-5 text-muted-foreground">{resolvedHelperText}</div>
+        <div className="mt-1.5 max-w-xl text-xs leading-5 text-muted-foreground">
+          {isPackaging && packagingStatusText ? <span className="tabular-nums">{packagingStatusText}</span> : resolvedHelperText}
+        </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={interactionDisabled}
-            onClick={() => zipInputRef.current?.click()}
-          >
-            <FileArchive />
-            {t('selectZip')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={interactionDisabled}
-            onClick={() => folderInputRef.current?.click()}
-          >
-            <FolderUp />
-            {t('selectFolder')}
-          </Button>
+          {isPackaging ? (
+            <Button type="button" variant="outline" size="sm" onClick={cancelPackaging}>
+              <X />
+              {t('cancelPackaging')}
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={interactionDisabled}
+                onClick={() => zipInputRef.current?.click()}
+              >
+                <FileArchive />
+                {t('selectZip')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={interactionDisabled}
+                onClick={() => folderInputRef.current?.click()}
+              >
+                <FolderUp />
+                {t('selectFolder')}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

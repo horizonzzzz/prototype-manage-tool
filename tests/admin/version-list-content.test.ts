@@ -86,8 +86,9 @@ describe('VersionListContent', () => {
     const version = createVersion();
     const markup = renderVersionListContent(version);
 
-    expect(markup).not.toContain('overflow-x-auto');
+    expect(markup).toContain('overflow-x-auto');
     expect(markup).not.toContain('min-w-[1120px]');
+    expect(markup).toContain('min-w-[680px]');
     expect(markup).toContain('table-fixed');
     expect(markup).not.toContain('标题 / 备注');
     expect(markup).not.toContain('最新记录');
@@ -101,7 +102,7 @@ describe('VersionListContent', () => {
     const markup = renderVersionListContent(version);
 
     expect(markup).toContain('aria-haspopup="menu"');
-    expect(versionListContentSource).toContain('disabled={!item.downloadable}');
+    expect(versionListContentSource).toContain('disabled={actionsDisabled || !item.downloadable}');
     expect(versionListContentSource).toContain("t('download')");
   });
 

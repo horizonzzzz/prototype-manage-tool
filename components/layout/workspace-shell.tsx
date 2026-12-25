@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { UserNav } from '@/components/layout/user-nav';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { appNavigationItems } from '@/lib/ui/navigation';
 import { Link, usePathname } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
@@ -65,12 +65,13 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
           <Sheet>
             <SheetTrigger asChild>
-              <Button size="icon" variant="outline" className="sm:hidden">
+              <Button size="icon" variant="outline" className="md:hidden">
                 <Menu className="h-5 w-5" />
                 <span className="sr-only">{t('toggleMenu')}</span>
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="p-0 sm:max-w-xs">
+              <SheetTitle className="sr-only">{t('navigationTitle')}</SheetTitle>
               <div className="flex h-full flex-col bg-card">{renderNav()}</div>
             </SheetContent>
           </Sheet>
