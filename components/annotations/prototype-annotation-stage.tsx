@@ -1438,7 +1438,7 @@ export function PrototypeAnnotationStage({
           allowComments={allowComments}
           isAuthenticated={viewer.isAuthenticated}
           shareUrl={shareUrl}
-          managementHref={managementHref}
+          managementHref={viewer.canManageShare ? managementHref : undefined}
           onResolve={handleResolve}
           onToggleKind={handleToggleKind}
           onEdit={handleEdit}

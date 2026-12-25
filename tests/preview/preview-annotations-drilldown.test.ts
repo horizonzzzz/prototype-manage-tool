@@ -65,8 +65,8 @@ describe('preview annotation drill-down', () => {
 
     expect(listSource).toContain('buildPreviewAnnotationsHref');
     expect(listSource).toContain('selectedAnnotationId');
-    expect(listSource).toContain('initialAnnotationId');
     expect(listSource).toContain('openAnnotations');
+    expect(listSource).toMatch(/<PreviewViewerDialog[\s\S]*initialAnnotationId=\{selectedAnnotationId \?\? null\}[\s\S]*onOpenAnnotations=\{[\s\S]*?\/>/);
 
     expect(cardSource).toContain('onOpenAnnotations');
     expect(cardSource).toContain('annotationStats');
@@ -77,12 +77,15 @@ describe('preview annotation drill-down', () => {
     expect(viewerSource).toContain("t('manageAnnotations')");
   });
 
-  test('limits share drawer management shortcut to owners and admins', () => {
+  test('limits share drawer management shortcut to owners', () => {
     const sharePageSource = readSource('app/[locale]/(preview)/s/[token]/page.tsx');
+    const stageSource = readSource('components/annotations/prototype-annotation-stage.tsx');
     const drawerSource = readSource('components/annotations/annotation-drawer.tsx');
 
+    expect(sharePageSource).toContain('context.viewer.isOwner');
     expect(sharePageSource).toContain('context.viewer.canManageShare');
     expect(sharePageSource).toContain('buildPreviewAnnotationsHref(context.productKey');
+    expect(stageSource).toContain('viewer.canManageShare ? managementHref : undefined');
     expect(drawerSource).toContain('managementHref');
     expect(drawerSource).toContain('drawer.openManagement');
     expect(drawerSource).toContain('target="_blank"');

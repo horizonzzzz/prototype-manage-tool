@@ -64,7 +64,7 @@ export default async function SharePage({ params, searchParams }: SharePageProps
           viewer={context.viewer}
           initialAnnotationId={annotationId ?? null}
           managementHref={
-            context.viewer.canManageShare && context.productKey
+            context.viewer.isOwner && context.viewer.canManageShare && context.productKey
               ? `/${locale}${buildPreviewAnnotationsHref(context.productKey, context.version)}`
               : undefined
           }

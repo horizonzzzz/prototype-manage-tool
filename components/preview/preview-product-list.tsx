@@ -122,6 +122,8 @@ export function PreviewProductList({
         productName={viewerProduct?.name}
         version={viewerVersion}
         targetUrl={resolveTarget(viewerVersion)}
+        initialAnnotationId={selectedAnnotationId ?? null}
+        onOpenAnnotations={viewerProduct ? () => openAnnotations(viewerProduct.key, viewerVersion) : undefined}
         onOpenChange={(open) => {
           if (!open) {
             router.push(buildPreviewStateHref(), { scroll: false });
@@ -129,8 +131,6 @@ export function PreviewProductList({
         }}
         onOpenInNewWindow={() => openPreviewInNewWindow(viewerVersion)}
       />
-        initialAnnotationId={selectedAnnotationId ?? null}
-        onOpenAnnotations={viewerProduct ? () => openAnnotations(viewerProduct.key, viewerVersion) : undefined}
     </>
   );
 }
