@@ -78,16 +78,6 @@ export const updateAnnotationReplySchema = z.object({
   authorName: z.string().trim().min(1).max(32).optional(),
 });
 
-export const updateShareSettingsSchema = z.object({
-  allowComments: z.boolean().optional(),
-  expiresAt: z
-    .string()
-    .trim()
-    .refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid expiration date')
-    .nullable()
-    .optional(),
-});
-
 export function buildSharePageUrl(token: string) {
   return `/s/${token}`;
 }

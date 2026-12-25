@@ -223,15 +223,6 @@ export type AdminAuditLogListResponse = {
   totalPages: number;
 };
 
-export type PrototypeShareInfo = {
-  token: string;
-  shareUrl: string;
-  assetUrl: string;
-  allowComments: boolean;
-  expiresAt: string | null;
-  revokedAt: string | null;
-};
-
 export type AnnotationPermissions = {
   canEdit: boolean;
   canDelete: boolean;

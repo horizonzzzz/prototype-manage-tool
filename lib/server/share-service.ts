@@ -10,17 +10,7 @@ import {
 } from '@/lib/domain/annotation';
 import { isAdminRole } from '@/lib/domain/roles';
 import { prisma } from '@/lib/prisma';
-import type { PrototypeShareInfo, ShareViewerContext } from '@/lib/types';
-
-export class ShareServiceError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = 'ShareServiceError';
-    this.status = status;
-  }
-}
+import type { ShareViewerContext } from '@/lib/types';
 
 export type ShareWriter = Prisma.TransactionClient | typeof prisma;
 
@@ -44,34 +34,6 @@ export function generateShareToken() {
 
 export function isShareActive(share: { revokedAt: Date | null; expiresAt: Date | null }, now = new Date()) {
   return share.revokedAt === null && (share.expiresAt === null || share.expiresAt > now);
-}
-
-function toShareInfo(share: PrototypeShare): PrototypeShareInfo {
-  return {
-    token: share.token,
-    shareUrl: buildSharePageUrl(share.token),
-    assetUrl: buildPrototypeAssetUrl(share.token),
-    allowComments: share.allowComments,
-    expiresAt: share.expiresAt?.toISOString() ?? null,
-    revokedAt: share.revokedAt?.toISOString() ?? null,
-  };
-}
-
-async function findOwnedPublishedVersion(userId: string, versionId: number) {
-  const version = await prisma.productVersion.findFirst({
-    where: { id: versionId, product: { ownerId: userId } },
-    select: { id: true, status: true },
-  });
-
-  if (!version) {
-    throw new ShareServiceError('Version not found', 404);
-  }
-
-  if (version.status !== 'published') {
-    throw new ShareServiceError('Only published versions can be shared', 400);
-  }
-
-  return version;
 }
 
 export async function ensureActiveVersionShare(
@@ -115,73 +77,6 @@ export async function ensureActiveVersionShare(
   });
 
   return share;
-}
-
-export async function getVersionShareInfo(userId: string, versionId: number) {
-  const version = await findOwnedPublishedVersion(userId, versionId);
-  const share = await ensureActiveVersionShare(version.id, userId);
-  return toShareInfo(share);
-}
-
-export async function rotateVersionShare(userId: string, versionId: number) {
-  const version = await findOwnedPublishedVersion(userId, versionId);
-
-  return prisma.$transaction(async (tx) => {
-    const now = new Date();
-    await tx.prototypeShare.updateMany({
-      where: { versionId: version.id, revokedAt: null },
-      data: { revokedAt: now },
-    });
-
-    const share = await tx.prototypeShare.create({
-      data: {
-        versionId: version.id,
-        token: generateShareToken(),
-        allowComments: true,
-        createdById: userId,
-      },
-    });
-
-    await tx.productVersion.update({
-      where: { id: version.id },
-      data: { entryUrl: buildSharePageUrl(share.token) },
-    });
-
-    return toShareInfo(share);
-  });
-}
-
-export async function updateVersionShareSettings(
-  userId: string,
-  versionId: number,
-  input: { allowComments?: boolean; expiresAt?: string | null },
-) {
-  const version = await findOwnedPublishedVersion(userId, versionId);
-  const share = await ensureActiveVersionShare(version.id, userId);
-
-  const data: Prisma.PrototypeShareUpdateInput = {};
-  if (input.allowComments !== undefined) {
-    data.allowComments = input.allowComments;
-  }
-
-  if (input.expiresAt !== undefined) {
-    if (input.expiresAt === null) {
-      data.expiresAt = null;
-    } else {
-      const parsedDate = new Date(input.expiresAt);
-      if (Number.isNaN(parsedDate.getTime())) {
-        throw new ShareServiceError('Invalid expiration date', 400);
-      }
-      data.expiresAt = parsedDate;
-    }
-  }
-
-  const updated = await prisma.prototypeShare.update({
-    where: { id: share.id },
-    data,
-  });
-
-  return toShareInfo(updated);
 }
 
 export async function resolveActiveShareByToken(token: string): Promise<ActiveShareRecord | null> {

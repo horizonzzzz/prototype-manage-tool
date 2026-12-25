@@ -133,7 +133,7 @@ Main models:
 - `AdminAuditLog`: audit trail of admin mutations across user accounts, MCP keys, and scoped prototypes
 - `Product`: stable product identity keyed by `key`
 - `ProductVersion`: version metadata, publish status, default flag, storage location, preview entry URL (`/s/<token>`), and `annotationSeq` counter for per-version `#N` annotation numbering
-- `PrototypeShare`: revocable/expirable capability share token per published `ProductVersion` (`allowComments`, `revokedAt`, `expiresAt`)
+- `PrototypeShare`: fixed capability share token per published `ProductVersion` (invalidated when version is taken offline or deleted; table retains `allowComments`, `revokedAt`, and `expiresAt` columns)
 - `PrototypeAnnotation`: persistent DOM-anchored annotation on a `ProductVersion` (`kind`: `comment` | `owner_note`, `status`: `open` | `resolved`, dual auth/guest identity with hashed `guestTokenHash`, composite `anchorJson`)
 - `PrototypeAnnotationReply`: threaded replies attached to a `PrototypeAnnotation` (cascades on annotation/version deletion)
 - `SourceSnapshot`: persisted source tree for a published version
@@ -208,7 +208,7 @@ Key runtime rules:
 - Published static files are served only through `/p/<token>/<...slug>` (excluded from `next-intl` in `proxy.ts` via `p(?:/|$)`), validating an active `PrototypeShare` token and `status === 'published'`.
 - Share pages and `/api/shares/[token]/*` endpoints allow anonymous viewing, commenting, and replies without registration; anonymous visitors receive an `HttpOnly` `pmt_guest_token` cookie stored only as a SHA-256 hash (`guestTokenHash`) for edit/delete ownership.
 - Owner exclusive notes (`kind: 'owner_note'`) are highlighted with semantic `warning` tokens and may only be created, edited, deleted, or resolved by the authenticated prototype owner or an admin (`403` otherwise); anonymous users may still reply to them when `allowComments` is enabled.
-- Resetting a share token (`POST /api/versions/[id]/share/rotate`) soft-revokes old tokens while preserving all `PrototypeAnnotation` rows attached to `ProductVersion`.
+- Each published `ProductVersion` uses a single fixed share token created on publish (and backfilled by `getManifest()` if missing); taking a version offline makes the token inaccessible (`status !== 'published'`), and deleting a version cascades to remove the share and annotations. Share management/rotate API routes have been intentionally removed.
 - `getManifest()` lazily backfills an active `PrototypeShare` for any published version missing one.
 - The annotation overlay renders in the parent shell over a strictly aligned same-origin `iframe`, avoiding modifications to published static HTML artifacts.
 

@@ -8,7 +8,6 @@ import {
   computeAnnotationPermissions,
   computeReplyPermissions,
   createAnnotationSchema,
-  updateShareSettingsSchema,
   GUEST_TOKEN_COOKIE_NAME,
   type AnnotationActor,
 } from '@/lib/domain/annotation';
@@ -175,7 +174,7 @@ describe('annotation domain rules', () => {
     });
   });
 
-  test('validates anchor ratios and share expiration input', () => {
+  test('validates anchor ratios', () => {
     expect(
       createAnnotationSchema.safeParse({
         content: 'hello',
@@ -189,8 +188,5 @@ describe('annotation domain rules', () => {
         anchor: { ...makeAnchor(), rectInElement: { xRatio: 1.2, yRatio: 0 } },
       }).success,
     ).toBe(false);
-
-    expect(updateShareSettingsSchema.safeParse({ allowComments: false, expiresAt: null }).success).toBe(true);
-    expect(updateShareSettingsSchema.safeParse({ expiresAt: 'not-a-date' }).success).toBe(false);
   });
 });
