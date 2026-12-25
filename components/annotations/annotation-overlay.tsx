@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -67,6 +67,36 @@ export function AnnotationOverlay({
       ? hoverInfo.rect.top - 24
       : hoverInfo.rect.top + 4
     : 0;
+
+  const hasViewport = containerSize.width > 0 && containerSize.height > 0;
+  const visiblePins: typeof pins = [];
+  const aboveOffscreenPins: typeof pins = [];
+  const belowOffscreenPins: typeof pins = [];
+  for (const pin of pins) {
+    const { rect } = pin;
+    const isVisible =
+      !hasViewport ||
+      (rect.top + rect.height > 0 &&
+        rect.top < containerSize.height &&
+        rect.left + rect.width > 0 &&
+        rect.left < containerSize.width);
+    if (isVisible) {
+      visiblePins.push(pin);
+    } else if (rect.top + rect.height <= 0) {
+      aboveOffscreenPins.push(pin);
+    } else if (rect.top >= containerSize.height) {
+      belowOffscreenPins.push(pin);
+    }
+  }
+  const nearestAbovePin = aboveOffscreenPins.reduce<(typeof pins)[number] | null>(
+    (nearest, pin) =>
+      !nearest || pin.rect.top + pin.rect.height > nearest.rect.top + nearest.rect.height ? pin : nearest,
+    null,
+  );
+  const nearestBelowPin = belowOffscreenPins.reduce<(typeof pins)[number] | null>(
+    (nearest, pin) => (!nearest || pin.rect.top < nearest.rect.top ? pin : nearest),
+    null,
+  );
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -140,7 +170,7 @@ export function AnnotationOverlay({
       ) : null}
 
       {showPins
-        ? pins.map(({ annotation, rect }) => {
+        ? visiblePins.map(({ annotation, rect }) => {
             const isActive = activeAnnotationId === annotation.id;
             const isOwnerNote = annotation.kind === 'owner_note';
             const isResolved = annotation.status === 'resolved';
@@ -176,6 +206,38 @@ export function AnnotationOverlay({
             );
           })
         : null}
+
+      {showPins && aboveOffscreenPins.length > 0 && nearestAbovePin ? (
+        <button
+          type="button"
+          className="pointer-events-auto absolute top-2 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-background/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={t('overlay.abovePins', { count: aboveOffscreenPins.length })}
+          title={t('overlay.abovePins', { count: aboveOffscreenPins.length })}
+          onClick={(event) => {
+            event.stopPropagation();
+            onPinClick(nearestAbovePin.annotation.id);
+          }}
+        >
+          <ChevronUp className="size-3" aria-hidden="true" />
+          <span className="font-mono tabular-nums">{aboveOffscreenPins.length}</span>
+        </button>
+      ) : null}
+
+      {showPins && belowOffscreenPins.length > 0 && nearestBelowPin ? (
+        <button
+          type="button"
+          className="pointer-events-auto absolute bottom-16 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-background/95 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={t('overlay.belowPins', { count: belowOffscreenPins.length })}
+          title={t('overlay.belowPins', { count: belowOffscreenPins.length })}
+          onClick={(event) => {
+            event.stopPropagation();
+            onPinClick(nearestBelowPin.annotation.id);
+          }}
+        >
+          <ChevronDown className="size-3" aria-hidden="true" />
+          <span className="font-mono tabular-nums">{belowOffscreenPins.length}</span>
+        </button>
+      ) : null}
     </div>
   );
 }

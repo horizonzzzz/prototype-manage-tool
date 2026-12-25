@@ -539,7 +539,9 @@
       "nameRequired": "Please enter a nickname"
     },
     "overlay": {
-      "pinLabel": "View annotation #{number}"
+      "pinLabel": "View annotation #{number}",
+      "abovePins": "{count} more annotations above",
+      "belowPins": "{count} more annotations below"
     },
     "drawer": {
       "title": "Annotations",
@@ -610,6 +612,14 @@
         "owner": "Owner",
         "guest": "Guest"
       }
+    },
+    "stage": {
+      "loading": "Loading preview…",
+      "timeout": "Preview load timed out",
+      "error": "Failed to load preview",
+      "shareUnavailable": "This share link is invalid or offline",
+      "retry": "Retry",
+      "reload": "Reload"
     },
     "toast": {
       "loadFailed": "Failed to load annotations",

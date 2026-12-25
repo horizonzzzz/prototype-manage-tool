@@ -539,7 +539,9 @@
       "nameRequired": "请输入昵称"
     },
     "overlay": {
-      "pinLabel": "查看批注 #{number}"
+      "pinLabel": "查看批注 #{number}",
+      "abovePins": "上方还有 {count} 条批注",
+      "belowPins": "下方还有 {count} 条批注"
     },
     "drawer": {
       "title": "批注",
@@ -610,6 +612,14 @@
         "owner": "所有者",
         "guest": "访客"
       }
+    },
+    "stage": {
+      "loading": "预览加载中…",
+      "timeout": "预览加载超时",
+      "error": "预览加载失败",
+      "shareUnavailable": "分享链接已失效或已下线",
+      "retry": "重试",
+      "reload": "重新加载"
     },
     "toast": {
       "loadFailed": "加载标注失败",

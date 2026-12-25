@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, RotateCw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
@@ -36,6 +37,9 @@ import { AnnotationToolbar } from './annotation-toolbar';
 const REFRESH_INTERVAL_MS = 20000;
 const PULSE_DURATION_MS = 1600;
 
+const IFRAME_LOAD_TIMEOUT_MS = 15000;
+
+type IframeLoadState = 'loading' | 'ready' | 'timeout' | 'error';
 const DEVICE_SHELL_CLASSES: Record<AnnotationDeviceMode, string> = {
   desktop: 'w-full h-full rounded-none border-0',
   tablet: 'w-[768px] h-[1024px] overflow-hidden rounded-3xl border-8 border-foreground/85 shadow-2xl',
@@ -143,6 +147,15 @@ function isIframeDocumentLoaded(iframe: HTMLIFrameElement | null): boolean {
   }
 }
 
+
+function isPlainNotFoundDocument(doc: Document) {
+  const bodyText = doc.body?.textContent?.trim();
+  return (
+    bodyText === 'Not found' &&
+    (doc.head?.children.length ?? 0) === 0 &&
+    (doc.body?.children.length ?? 0) === 0
+  );
+}
 function isEditableTarget(target: EventTarget | null) {
   if (!target || typeof target !== 'object') return false;
   const element = target as { tagName?: unknown; isContentEditable?: unknown };
@@ -234,6 +247,9 @@ export function PrototypeAnnotationStage({
   const [pagePath, setPagePath] = useState('/');
   const [iframeSrc, setIframeSrc] = useState(normalizedAssetUrl);
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [iframeState, setIframeState] = useState<IframeLoadState>('loading');
+  const [iframeError, setIframeError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const [pulseAnnotationId, setPulseAnnotationId] = useState<string | null>(null);
 
@@ -258,6 +274,7 @@ export function PrototypeAnnotationStage({
   const pendingLocateRef = useRef<{ annotationId: string; scroll: boolean } | null>(null);
   const initialHandledRef = useRef(false);
   const cleanupIframeRef = useRef<(() => void) | null>(null);
+  const initialDrawerTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const resolveTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -411,6 +428,18 @@ export function PrototypeAnnotationStage({
           headers: { Accept: 'application/json' },
         });
         const payload = (await response.json().catch(() => null)) as ApiEnvelope<ShareAnnotationsResponse> | null;
+        if (response.status === 404) {
+          const message = parseApiErrorMessage(payload, t('stage.shareUnavailable'));
+          setIframeState('error');
+          setIframeError(t('stage.shareUnavailable'));
+          if (mode === 'initial') {
+            setLoadError(message);
+            toast.error(message);
+          } else if (mode === 'manual') {
+            toast.error(message);
+          }
+          return false;
+        }
         if (!response.ok || !payload || payload.success !== true || !payload.data) {
           throw new Error(parseApiErrorMessage(payload, t('toast.loadFailed')));
         }
@@ -452,6 +481,14 @@ export function PrototypeAnnotationStage({
     }
   };
 
+  const handleRetryIframe = () => {
+    setIframeError(null);
+    setIframeLoaded(false);
+    setIframeState('loading');
+    setReloadNonce((nonce) => nonce + 1);
+    if (loadError) void fetchAnnotationsRef.current('initial');
+  };
+
   const performLocate = (annotation: AnnotationItem, options: { scroll?: boolean } = {}) => {
     const targetPage = pagePathRef.current;
     setActiveAnnotationId(annotation.id);
@@ -480,6 +517,13 @@ export function PrototypeAnnotationStage({
             win.location.hash = targetUrl.hash;
             return;
           }
+          if (targetUrl.origin === win.location.origin && isIframeDocumentLoaded(iframe)) {
+            // History 路由优先 pushState 驱动 SPA 无刷新跳转，避免 iframe 重建丢失表单状态。
+            win.history.pushState(null, '', targetUrl.toString());
+            const view = win as Window & typeof globalThis;
+            view.dispatchEvent(new view.PopStateEvent('popstate'));
+            return;
+          }
           if (nextUrl === iframeSrc) {
             win.location.href = targetUrl.toString();
             return;
@@ -491,6 +535,8 @@ export function PrototypeAnnotationStage({
 
       setIframeSrc(nextUrl);
       setIframeLoaded(false);
+      setIframeState('loading');
+      setIframeError(null);
       return;
     }
     const iframe = iframeRef.current;
@@ -732,6 +778,15 @@ export function PrototypeAnnotationStage({
     }
     if (!doc || !win || !doc.documentElement) {
       setIframeLoaded(true);
+      setIframeState('error');
+      setIframeError(t('stage.error'));
+      return;
+    }
+
+    if (isPlainNotFoundDocument(doc)) {
+      setIframeLoaded(false);
+      setIframeState('error');
+      setIframeError(t('stage.error'));
       return;
     }
 
@@ -741,6 +796,8 @@ export function PrototypeAnnotationStage({
     closeComposer();
     clearHover();
     setIframeLoaded(true);
+    setIframeState('ready');
+    setIframeError(null);
 
     const applyRouteChange = () => {
       const updatedPath = readPagePathFromWindow(win!, shareToken);
@@ -852,6 +909,7 @@ export function PrototypeAnnotationStage({
     scheduleRects,
     shareToken,
     updateRectsNow,
+    t,
   ]);
 
   useEffect(() => {
@@ -867,6 +925,10 @@ export function PrototypeAnnotationStage({
       if (pulseTimerRef.current !== null) {
         window.clearTimeout(pulseTimerRef.current);
         pulseTimerRef.current = null;
+      }
+      if (initialDrawerTimerRef.current !== null) {
+        window.clearTimeout(initialDrawerTimerRef.current);
+        initialDrawerTimerRef.current = null;
       }
     };
   }, []);
@@ -930,6 +992,8 @@ export function PrototypeAnnotationStage({
     initialHandledRef.current = false;
     setIframeSrc(normalizedAssetUrl);
     setIframeLoaded(false);
+    setIframeState('loading');
+    setIframeError(null);
     pagePathRef.current = '/';
     setPagePath('/');
     void fetchAnnotationsRef.current('initial');
@@ -945,7 +1009,15 @@ export function PrototypeAnnotationStage({
       cleanupIframeRef.current?.();
       cleanupIframeRef.current = null;
     };
-  }, [handleIframeLoad, iframeSrc, resolvedDevice]);
+  }, [handleIframeLoad, iframeSrc, reloadNonce]);
+
+  useEffect(() => {
+    if (iframeState !== 'loading') return;
+    const timer = window.setTimeout(() => {
+      setIframeState((prev) => (prev === 'loading' ? 'timeout' : prev));
+    }, IFRAME_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [iframeState, iframeSrc, reloadNonce]);
 
   useEffect(() => {
     const onFocus = () => {
@@ -978,8 +1050,14 @@ export function PrototypeAnnotationStage({
     if (!target) return;
     setActiveAnnotationId(target.id);
     activeAnnotationIdRef.current = target.id;
-    setDrawerOpen(true);
     locateRef.current(target, { scroll: true });
+    // 仅桌面宽屏延迟打开抽屉，避免窄屏全屏抽屉一打开就遮住定位结果。
+    if (window.innerWidth >= 1024) {
+      initialDrawerTimerRef.current = window.setTimeout(() => {
+        initialDrawerTimerRef.current = null;
+        setDrawerOpen(true);
+      }, 400);
+    }
   }, [annotations, iframeLoaded, initialAnnotationId, loading]);
 
   const replaceAnnotation = (updated: AnnotationItem) => {
@@ -988,6 +1066,7 @@ export function PrototypeAnnotationStage({
 
   const handleLocateFromDrawer = (annotation: AnnotationItem) => {
     locateRef.current(annotation, { scroll: true });
+    setDrawerOpen(false);
   };
 
   const handlePinClick = (annotationId: string) => {
@@ -996,7 +1075,7 @@ export function PrototypeAnnotationStage({
     setActiveAnnotationId(annotationId);
     activeAnnotationIdRef.current = annotationId;
     setDrawerOpen(true);
-    locateRef.current(annotation, { scroll: false });
+    locateRef.current(annotation, { scroll: true });
   };
 
   const handleToggleInspector = () => {
@@ -1238,7 +1317,7 @@ export function PrototypeAnnotationStage({
     <div className={cn('relative shrink-0 overflow-hidden', DEVICE_SHELL_CLASSES[resolvedDevice], className)}>
       <div ref={canvasRef} className="relative size-full overflow-hidden bg-white">
         <iframe
-          key={`${iframeSrc}-${resolvedDevice}`}
+          key={`${iframeSrc}-${reloadNonce}`}
           ref={iframeRef}
           src={iframeSrc}
           title={`${productName} ${version}`}
@@ -1261,6 +1340,33 @@ export function PrototypeAnnotationStage({
           showPins={showPins}
           onPinClick={handlePinClick}
         />
+
+        {iframeState !== 'ready' ? (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-background/95 px-3 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur">
+              {iframeState === 'loading' ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  <span>{t('stage.loading')}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-foreground">
+                    {iframeState === 'timeout' ? t('stage.timeout') : iframeError ?? t('stage.error')}
+                  </span>
+                  <button
+                    type="button"
+                    className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground shadow-sm transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={handleRetryIframe}
+                  >
+                    <RotateCw className="size-3" aria-hidden="true" />
+                    {iframeState === 'timeout' ? t('stage.retry') : t('stage.reload')}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
 
         {composer && composerRect ? (
           <AnnotationComposer
