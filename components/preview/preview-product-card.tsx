@@ -34,14 +34,16 @@ export function PreviewProductCard({
   return (
     <Card className="flex h-full flex-col overflow-hidden transition-colors hover:border-foreground/25">
       <CardHeader className="bg-muted/35 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <CardTitle className="truncate text-lg">{product.name}</CardTitle>
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="truncate text-lg" title={product.name}>
+              {product.name}
+            </CardTitle>
             <CardDescription className="mt-1 truncate font-mono text-xs">{product.key}</CardDescription>
           </div>
           {product.versions.length ? (
             <Select value={selectedVersion?.version} onValueChange={onVersionChange}>
-              <SelectTrigger size="sm" className="w-[100px] bg-background text-xs">
+              <SelectTrigger size="sm" className="min-w-0 max-w-[128px] shrink-0 bg-background text-xs">
                 <SelectValue className="block truncate text-left" placeholder={t('selectVersion')} />
               </SelectTrigger>
               <SelectContent>

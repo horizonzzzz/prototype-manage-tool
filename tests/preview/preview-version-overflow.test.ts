@@ -84,6 +84,8 @@ describe('groupVersionsForPreview', () => {
 describe('preview selector overflow guards', () => {
   test('truncates selected version label inside selector trigger to protect card layout', () => {
     expect(previewListSource).toContain('<SelectValue className="block truncate text-left"');
+    expect(previewListSource).toContain('className="flex min-w-0 items-start justify-between gap-3"');
+    expect(previewListSource).toContain('className="min-w-0 max-w-[128px] shrink-0 bg-background text-xs"');
   });
 
   test('marks the default version explicitly in selector options', () => {
