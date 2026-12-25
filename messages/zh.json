@@ -353,6 +353,7 @@
       "missingTitle": "产品不存在",
       "backToList": "返回列表",
       "loadFailed": "加载失败",
+      "pollFailed": "构建状态同步已中断",
       "retry": "重试",
       "uploadStarted": "源码包上传成功，后台任务已开始",
       "offlineSuccess": "版本已下线",

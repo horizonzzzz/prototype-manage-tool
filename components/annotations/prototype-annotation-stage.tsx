@@ -517,11 +517,21 @@ export function PrototypeAnnotationStage({
             win.location.hash = targetUrl.hash;
             return;
           }
-          if (targetUrl.origin === win.location.origin && isIframeDocumentLoaded(iframe)) {
-            // History 路由优先 pushState 驱动 SPA 无刷新跳转，避免 iframe 重建丢失表单状态。
+          const lastPathSegment = targetUrl.pathname.split('/').filter(Boolean).pop() ?? '';
+          const isStaticDocumentPath = lastPathSegment.includes('.');
+          if (
+            targetUrl.origin === win.location.origin &&
+            !isStaticDocumentPath &&
+            isIframeDocumentLoaded(iframe)
+          ) {
+            // 仅无扩展名的 history SPA 路由走 pushState 无刷新跳转，多页静态 HTML 必须触发真实文档导航。
             win.history.pushState(null, '', targetUrl.toString());
             const view = win as Window & typeof globalThis;
-            view.dispatchEvent(new view.PopStateEvent('popstate'));
+            const popEvent =
+              typeof view.PopStateEvent === 'function'
+                ? new view.PopStateEvent('popstate')
+                : new view.Event('popstate');
+            view.dispatchEvent(popEvent);
             return;
           }
           if (nextUrl === iframeSrc) {
@@ -1020,6 +1030,9 @@ export function PrototypeAnnotationStage({
   }, [iframeState, iframeSrc, reloadNonce]);
 
   useEffect(() => {
+    if (iframeState === 'error') {
+      return;
+    }
     const onFocus = () => {
       if (document.visibilityState === 'visible') void fetchAnnotationsRef.current('silent');
     };
@@ -1036,7 +1049,7 @@ export function PrototypeAnnotationStage({
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [iframeState]);
 
   useEffect(() => {
     if (initialHandledRef.current) return;

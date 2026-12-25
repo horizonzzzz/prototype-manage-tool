@@ -62,4 +62,10 @@ describe('product detail polling and race guards source', () => {
     expect(productDetailHookSource).toContain('activeJobIdRef');
     expect(productDetailHookSource).toContain('selectActiveBuildJob(nextJobs, activeJobIdRef.current)');
   });
+
+  test('forwards failure count through schedulePoll so backoff and retry cap trigger', () => {
+    expect(productDetailHookSource).toContain('function schedulePoll(delayMs: number, nextFailureCount = 0)');
+    expect(productDetailHookSource).toContain('void pollOnce(nextFailureCount)');
+    expect(productDetailHookSource).toContain('schedulePoll(resolveBuildJobPollDelay(nextFailureCount), nextFailureCount)');
+  });
 });

@@ -353,6 +353,7 @@
       "missingTitle": "Product not found",
       "backToList": "Back to list",
       "loadFailed": "Load failed",
+      "pollFailed": "Build status sync interrupted",
       "retry": "Retry",
       "uploadStarted": "Source upload succeeded and the background job has started",
       "offlineSuccess": "Version taken offline",

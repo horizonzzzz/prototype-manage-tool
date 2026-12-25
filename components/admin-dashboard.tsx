@@ -60,7 +60,7 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
   const tCommon = useTranslations('common');
   const tValidation = useTranslations('admin.validation');
   const router = useRouter();
-  const { activeJob, activeJobId, activateJob, jobs, loadError, loading, productDetail, productMissing, refreshCurrent } =
+  const { activeJob, activeJobId, activateJob, jobs, loadError, loading, pollError, productDetail, productMissing, refreshCurrent } =
     useProductDetailState(productKey, t('errors.loadFailed'), scopeUserId);
   const [selectedLogStepKey, setSelectedLogStepKey] = useState<BuildJobStepKey | null>(null);
   const [versionPage, setVersionPage] = useState(1);
@@ -364,6 +364,24 @@ export function AdminDashboard({ productKey, scopeUserId, backHref }: AdminDashb
             <AlertTitle>{t('loadFailed')}</AlertTitle>
             <AlertDescription className="flex items-center justify-between gap-4">
               <span>{loadError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => void refreshCurrent().catch(() => toast.error(t('errors.refreshFailed')))}
+              >
+                {t('retry')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {pollError ? (
+          <Alert variant="warning">
+            <AlertTitle>{t('pollFailed')}</AlertTitle>
+            <AlertDescription className="flex items-center justify-between gap-4">
+              <span>{pollError}</span>
               <Button
                 type="button"
                 variant="outline"

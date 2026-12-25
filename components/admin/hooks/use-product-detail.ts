@@ -125,6 +125,7 @@ export function useProductDetailState(
       setProductDetail(detail);
       syncJobs(buildJobs);
       setProductMissing(false);
+      setPollError(null);
     } finally {
       if (requestSeqRef.current === requestSeq) {
         setLoading(false);
@@ -206,13 +207,13 @@ export function useProductDetailState(
     let timer: number | null = null;
     let pollController: AbortController | null = null;
 
-    function schedulePoll(delayMs: number): void {
+    function schedulePoll(delayMs: number, nextFailureCount = 0): void {
       if (cancelled) {
         return;
       }
       timer = window.setTimeout(() => {
         timer = null;
-        void pollOnce();
+        void pollOnce(nextFailureCount);
       }, delayMs);
     }
 
@@ -277,7 +278,7 @@ export function useProductDetailState(
           return;
         }
 
-        schedulePoll(resolveBuildJobPollDelay(nextFailureCount));
+        schedulePoll(resolveBuildJobPollDelay(nextFailureCount), nextFailureCount);
       }
     }
 

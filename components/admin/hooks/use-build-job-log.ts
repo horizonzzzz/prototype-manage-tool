@@ -11,7 +11,7 @@ import type {
   BuildJobStepItem,
   BuildJobStepKey,
 } from '@/lib/types';
-import { fetchJson, withScopeUserId } from '@/lib/ui/api-client';
+import { fetchJson, isApiClientError, withScopeUserId } from '@/lib/ui/api-client';
 import {
   applyBuildJobLogStreamEvent,
   buildBuildJobLogStreamUrl,
@@ -79,7 +79,7 @@ function useBuildJobLogSubscription({
       setLog(null);
     }
 
-    async function loadLog(): Promise<void> {
+    async function loadLog(): Promise<boolean> {
       try {
         const payload = await fetchJson<BuildJobLogItem>(
           withScopeUserId(`/api/build-jobs/${currentJobId}/logs?step=${currentLogStep}`, scopeUserId),
@@ -87,7 +87,8 @@ function useBuildJobLogSubscription({
         if (!cancelled) {
           setLog((current) => mergeBuildJobLogSnapshot(current, payload));
         }
-      } catch {
+        return true;
+      } catch (error) {
         if (!cancelled) {
           setLog((current) =>
             current && current.step === currentLogStep
@@ -95,6 +96,10 @@ function useBuildJobLogSubscription({
               : { step: currentLogStep, content: '', exists: false, updatedAt: null },
           );
         }
+        if (isApiClientError(error) && (error.status === 401 || error.status === 403 || error.status === 404)) {
+          return false;
+        }
+        return true;
       }
     }
 
@@ -112,8 +117,8 @@ function useBuildJobLogSubscription({
       if (cancelled) {
         return;
       }
-      await loadLog();
-      if (cancelled) {
+      const shouldContinue = await loadLog();
+      if (cancelled || !shouldContinue) {
         return;
       }
       schedulePoll(BUILD_JOB_LOG_POLL_INTERVAL_MS);
@@ -160,10 +165,11 @@ function useBuildJobLogSubscription({
             return;
           }
           errorCount += 1;
-          if (errorCount >= BUILD_JOB_LOG_STREAM_MAX_ERRORS) {
+          // 网关返回 4xx/5xx 或非 SSE 响应时 EventSource 会直接进入 CLOSED 且仅触发 1 次 onerror，必须立即降级。
+          const isClosed = typeof EventSource !== 'undefined' && source.readyState === EventSource.CLOSED;
+          if (isClosed || errorCount >= BUILD_JOB_LOG_STREAM_MAX_ERRORS) {
             source.close();
             eventSource = null;
-            // 连续失败后平滑降级为轮询，避免终端日志永久停在旧内容。
             void pollOnce();
           }
         };

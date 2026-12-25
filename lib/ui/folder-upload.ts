@@ -207,7 +207,29 @@ export async function packageFolderEntriesToZip(
   options.onProgress?.({ phase: 'compressing', completed: 0, total: validEntries.length });
 
   const zipped = await new Promise<Uint8Array>((resolve, reject) => {
-    zip(zipInput, { level: 6 }, (error: Error | null, data: Uint8Array) => {
+    let settled = false;
+    let terminate: (() => void) | null = null;
+    const onAbort = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      terminate?.();
+      reject(new FolderUploadError('aborted', 'Folder packaging cancelled'));
+    };
+
+    if (options.signal?.aborted) {
+      onAbort();
+      return;
+    }
+
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+    terminate = zip(zipInput, { level: 6 }, (error: Error | null, data: Uint8Array) => {
+      options.signal?.removeEventListener('abort', onAbort);
+      if (settled) {
+        return;
+      }
+      settled = true;
       if (error) {
         reject(error);
         return;

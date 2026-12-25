@@ -43,12 +43,14 @@ describe('build job log subscription source', () => {
     expect(buildJobLogHookSource.match(/useBuildJobLogSubscription\(/g)?.length).toBeGreaterThanOrEqual(3);
   });
 
-  test('protects JSON parsing and degrades to polling after repeated stream errors', () => {
+  test('protects JSON parsing and degrades to polling on closed or repeated stream errors', () => {
     expect(buildJobLogHookSource).toContain('parseBuildJobLogStreamEvent(messageEvent.data)');
     expect(buildJobLogHookSource).toContain('source.onerror');
+    expect(buildJobLogHookSource).toContain('EventSource.CLOSED');
     expect(buildJobLogHookSource).toContain('BUILD_JOB_LOG_STREAM_MAX_ERRORS');
     expect(buildJobLogHookSource).toContain('source.close()');
     expect(buildJobLogHookSource).toContain('window.clearTimeout');
     expect(buildJobLogHookSource).not.toContain('setInterval');
+    expect(buildJobLogHookSource).toContain('isApiClientError(error)');
   });
 });
