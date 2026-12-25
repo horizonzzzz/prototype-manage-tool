@@ -90,7 +90,7 @@ describe('product detail page source migration', () => {
   test('uses the dedicated version list without the title-remark compound column source', () => {
     expect(adminDashboardSource).toContain('VersionManagementPanel');
     expect(versionListContentSource).not.toContain('标题 / 备注');
-    expect(versionListContentSource).toContain('disabled={!item.downloadable}');
+    expect(versionListContentSource).toContain('disabled={actionsDisabled || !item.downloadable}');
   });
 
   test('drops the latest-record tag from each version row to match the prototype table', () => {
