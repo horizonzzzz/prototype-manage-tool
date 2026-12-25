@@ -66,9 +66,11 @@ describe('Docker deployment contract', () => {
     expect(compose).not.toMatch(/^\s{2}seed-demo:/m);
     expect(appBlock).toContain('AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}');
     expect(appBlock).toContain('APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-3000}}');
+    expect(appBlock).toContain('AUTH_URL: ${AUTH_URL:-}');
     expect(appBlock).toContain('SEED_DEMO_ON_START: ${SEED_DEMO_ON_START:-false}');
     expect(envExample).toMatch(/^AUTH_TRUST_HOST=true$/m);
     expect(envExample).toMatch(/^APP_URL=http:\/\/localhost:3000$/m);
+    expect(envExample).toMatch(/^AUTH_URL=http:\/\/localhost:3000$/m);
     expect(envExample).toMatch(/^SEED_DEMO_ON_START=false$/m);
   });
 

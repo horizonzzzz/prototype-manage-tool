@@ -279,6 +279,7 @@ New focused runtime modules & behaviors:
 Important env vars:
 
 - `APP_URL`
+- `AUTH_URL` (public origin used by Auth.js for login callbacks and sign-out redirects; must match the browser-facing URL, passed through in `compose.yml`)
 - `APP_MEM_LIMIT` (default `2g` in `compose.yml`)
 - `AUTH_SECRET` (validated in `docker/entrypoint.sh`: non-empty, length >= 32, non-placeholder)
 - `ADMIN_EMAIL` (optional env-managed admin email)

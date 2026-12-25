@@ -13,6 +13,7 @@ services:
       DATA_DIR: /app/data
       DATABASE_URL: file:/app/data/sqlite/app.db
       APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-3000}}
+      AUTH_URL: ${AUTH_URL:-}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
       AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
       MCP_TOKEN_ENCRYPTION_KEY: ${MCP_TOKEN_ENCRYPTION_KEY:-}
