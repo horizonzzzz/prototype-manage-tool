@@ -129,6 +129,7 @@ export async function getShareViewerContext(
     token: share.token,
     shareUrl: buildSharePageUrl(share.token),
     assetUrl: buildPrototypeAssetUrl(share.token),
+    productKey: product.key,
     productName: product.name,
     version: version.version,
     versionTitle: version.title,

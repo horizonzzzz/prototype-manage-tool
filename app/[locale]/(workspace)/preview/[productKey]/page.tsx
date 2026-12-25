@@ -27,6 +27,7 @@ export default async function PreviewProductRoutePage({ params, searchParams }: 
   const { productKey } = await params;
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const requestedVersion = takeFirst(resolvedSearchParams?.v) ?? takeFirst(resolvedSearchParams?.version);
+  const annotationId = takeFirst(resolvedSearchParams?.annotationId);
 
   if (!isSafeRouteSegment(productKey) || (requestedVersion && !isSafeRouteSegment(requestedVersion))) {
     redirect({ href: '/preview', locale });
@@ -47,7 +48,7 @@ export default async function PreviewProductRoutePage({ params, searchParams }: 
   }
 
   if (requestedVersion && manifest.resolved.version && requestedVersion !== manifest.resolved.version) {
-    redirect({ href: buildPreviewStateHref(productKey, manifest.resolved.version), locale });
+    redirect({ href: buildPreviewStateHref(productKey, manifest.resolved.version, annotationId), locale });
   }
 
   return (
@@ -55,6 +56,7 @@ export default async function PreviewProductRoutePage({ params, searchParams }: 
       products={manifest.products}
       selectedProductKey={productKey}
       selectedVersion={manifest.resolved.version}
+      selectedAnnotationId={annotationId}
     />
   );
 }

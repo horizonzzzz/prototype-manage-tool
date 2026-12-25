@@ -63,6 +63,7 @@ type AnnotationDrawerProps = {
   allowComments: boolean;
   isAuthenticated: boolean;
   shareUrl: string;
+  managementHref?: string;
   onResolve: (annotation: AnnotationItem, resolved: boolean) => Promise<boolean>;
   onToggleKind: (annotation: AnnotationItem) => Promise<boolean>;
   onEdit: (annotation: AnnotationItem, input: { content: string; authorName?: string }) => Promise<boolean>;
@@ -853,6 +854,7 @@ export function AnnotationDrawer({
   allowComments,
   isAuthenticated,
   shareUrl,
+  managementHref,
   onResolve,
   onToggleKind,
   onEdit,
@@ -915,6 +917,17 @@ export function AnnotationDrawer({
                 {t('drawer.subtitle', { product: productName, version })}
               </SheetDescription>
             </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {managementHref ? (
+                <a
+                  href={managementHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {t('drawer.openManagement')}
+                </a>
+              ) : null}
             <Button
               type="button"
               size="icon-sm"
@@ -925,6 +938,7 @@ export function AnnotationDrawer({
             >
               <X className="size-4" />
             </Button>
+            </div>
           </div>
 
           <div className="mt-3 space-y-1.5">

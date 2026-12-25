@@ -8,7 +8,7 @@ export type PreviewViewerState = {
   version?: string;
 };
 
-export function buildPreviewStateHref(productKey?: string, version?: string) {
+export function buildPreviewStateHref(productKey?: string, version?: string, annotationId?: string) {
   if (!productKey) {
     return '/preview';
   }
@@ -17,13 +17,21 @@ export function buildPreviewStateHref(productKey?: string, version?: string) {
   if (version) {
     searchParams.set('v', version);
   }
+  if (annotationId) {
+    searchParams.set('annotationId', annotationId);
+  }
 
   const query = searchParams.toString();
   return query ? `/preview/${productKey}?${query}` : `/preview/${productKey}`;
 }
 
-export function buildLocalizedPreviewStateHref(locale: AppLocale, productKey?: string, version?: string) {
-  const href = buildPreviewStateHref(productKey, version);
+export function buildLocalizedPreviewStateHref(
+  locale: AppLocale,
+  productKey?: string,
+  version?: string,
+  annotationId?: string,
+) {
+  const href = buildPreviewStateHref(productKey, version, annotationId);
 
   return `/${locale}${href}`;
 }

@@ -1,11 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ExternalLink, Monitor, Smartphone, Tablet, X } from 'lucide-react';
+import { ExternalLink, MessageSquare, Monitor, Smartphone, Tablet, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSession } from 'next-auth/react';
 
 import { PrototypeAnnotationStage } from '@/components/annotations/prototype-annotation-stage';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { isAdminRole } from '@/lib/domain/roles';
@@ -19,6 +20,8 @@ type PreviewViewerDialogProps = {
   productName?: string;
   version?: ProductVersionManifest;
   targetUrl?: string;
+  initialAnnotationId?: string | null;
+  onOpenAnnotations?: () => void;
   onOpenChange: (open: boolean) => void;
   onOpenInNewWindow: () => void;
 };
@@ -36,6 +39,8 @@ export function PreviewViewerDialog({
   targetUrl,
   onOpenChange,
   onOpenInNewWindow,
+  initialAnnotationId,
+  onOpenAnnotations,
 }: PreviewViewerDialogProps) {
   const t = useTranslations('preview.viewer');
   const [device, setDevice] = useState<PreviewDevice>('desktop');
@@ -116,6 +121,18 @@ export function PreviewViewerDialog({
                 </Button>
               </div>
 
+              {onOpenAnnotations && version ? (
+                <Button type="button" variant="outline" size="sm" onClick={onOpenAnnotations}>
+                  <MessageSquare />
+                  {t('manageAnnotations')}
+                  {(version.annotationStats?.open ?? 0) > 0 ? (
+                    <Badge variant="warning" className="ml-1 tabular-nums">
+                      {version.annotationStats?.open}
+                    </Badge>
+                  ) : null}
+                </Button>
+              ) : null}
+
               <Button type="button" variant="outline" size="sm" onClick={onOpenInNewWindow} disabled={!targetUrl}>
                 <ExternalLink />
                 {t('openInNewWindow')}
@@ -136,6 +153,7 @@ export function PreviewViewerDialog({
                 device={device}
                 onDeviceChange={(nextDevice) => setDevice(nextDevice)}
                 hideDeviceSwitcher
+                initialAnnotationId={initialAnnotationId ?? null}
                 className="m-auto"
               />
             ) : targetUrl ? (

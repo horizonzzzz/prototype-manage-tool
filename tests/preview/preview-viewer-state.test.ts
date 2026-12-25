@@ -86,4 +86,14 @@ describe('preview viewer state helpers', () => {
       version: undefined,
     });
   });
+  test('includes annotationId query parameter when provided', () => {
+    expect(buildPreviewStateHref('crm', 'v1.1.0', 'ann-123')).toBe('/preview/crm?v=v1.1.0&annotationId=ann-123');
+    expect(buildPreviewStateHref('crm', undefined, 'ann-123')).toBe('/preview/crm?annotationId=ann-123');
+  });
+
+  test('preserves annotationId in localized preview hrefs', () => {
+    expect(buildLocalizedPreviewStateHref('en', 'crm', 'v1.1.0', 'ann-123')).toBe(
+      '/en/preview/crm?v=v1.1.0&annotationId=ann-123',
+    );
+  });
 });

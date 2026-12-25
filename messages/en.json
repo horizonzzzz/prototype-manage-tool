@@ -186,7 +186,10 @@
       "currentVersion": "Selected: {version}",
       "preview": "Preview",
       "copyLink": "Copy preview link",
-      "openInNewWindow": "Open in new window"
+      "openInNewWindow": "Open in new window",
+      "annotationSummary": "{open} open / {total}",
+      "noAnnotations": "No annotations",
+      "manageAnnotations": "Manage annotations"
     },
     "list": {
       "title": "Prototype Previews",
@@ -206,7 +209,8 @@
       "tablet": "Tablet view",
       "mobile": "Mobile view",
       "openInNewWindow": "Open in new window",
-      "missingEntry": "This version does not have a loadable preview entry."
+      "missingEntry": "This version does not have a loadable preview entry.",
+      "manageAnnotations": "Manage annotations"
     }
   },
   "fileDropzone": {
@@ -549,6 +553,7 @@
       "subtitle": "{product} · {version}",
       "count": "{count} total",
       "close": "Close annotations",
+      "openManagement": "Open in management",
       "filterKind": "Kind",
       "all": "All",
       "ownerNote": "Owner note",

@@ -17,15 +17,22 @@ import {
   findPreviewVersion,
   syncPreviewVersionSelections,
 } from '@/lib/ui/preview-product-list-view';
+import { buildPreviewAnnotationsHref } from '@/lib/ui/navigation';
 import { buildPreviewStateHref, resolvePreviewViewerState } from '@/lib/ui/preview-viewer-state';
 
 type PreviewProductListProps = {
   products: ManifestProduct[];
   selectedProductKey?: string;
   selectedVersion?: string;
+  selectedAnnotationId?: string;
 };
 
-export function PreviewProductList({ products, selectedProductKey, selectedVersion }: PreviewProductListProps) {
+export function PreviewProductList({
+  products,
+  selectedProductKey,
+  selectedVersion,
+  selectedAnnotationId,
+}: PreviewProductListProps) {
   const t = useTranslations('preview.list');
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -54,6 +61,10 @@ export function PreviewProductList({ products, selectedProductKey, selectedVersi
   const openViewer = (productKey: string, version: ProductVersionManifest | undefined) => {
     if (!version) return;
     router.push(buildPreviewStateHref(productKey, version.version), { scroll: false });
+  };
+
+  const openAnnotations = (productKey: string, version: ProductVersionManifest | undefined) => {
+    router.push(buildPreviewAnnotationsHref(productKey, version?.version));
   };
 
   const openPreviewInNewWindow = (version: ProductVersionManifest | undefined) => {
@@ -96,6 +107,7 @@ export function PreviewProductList({ products, selectedProductKey, selectedVersi
                   onOpenViewer={() => openViewer(product.key, selectedRowVersion)}
                   onCopyLink={() => void copyPreviewLink(selectedRowVersion)}
                   onOpenInNewWindow={() => openPreviewInNewWindow(selectedRowVersion)}
+                  onOpenAnnotations={() => openAnnotations(product.key, selectedRowVersion)}
                 />
               );
             })}
@@ -117,6 +129,8 @@ export function PreviewProductList({ products, selectedProductKey, selectedVersi
         }}
         onOpenInNewWindow={() => openPreviewInNewWindow(viewerVersion)}
       />
+        initialAnnotationId={selectedAnnotationId ?? null}
+        onOpenAnnotations={viewerProduct ? () => openAnnotations(viewerProduct.key, viewerVersion) : undefined}
     </>
   );
 }

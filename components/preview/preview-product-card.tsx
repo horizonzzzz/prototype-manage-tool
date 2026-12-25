@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, ExternalLink, MonitorPlay } from 'lucide-react';
+import { Copy, ExternalLink, MessageSquareText, MonitorPlay } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ type PreviewProductCardProps = {
   onOpenInNewWindow: () => void;
   onOpenViewer: () => void;
   onVersionChange: (value: string) => void;
+  onOpenAnnotations?: () => void;
 };
 
 export function PreviewProductCard({
@@ -25,6 +26,7 @@ export function PreviewProductCard({
   onOpenInNewWindow,
   onOpenViewer,
   onVersionChange,
+  onOpenAnnotations,
 }: PreviewProductCardProps) {
   const t = useTranslations('preview.card');
   const summary = product.description || t('noDescription');
@@ -68,6 +70,23 @@ export function PreviewProductCard({
             </>
           ) : null}
         </div>
+        {selectedVersion ? (
+          selectedVersion.annotationStats && selectedVersion.annotationStats.total > 0 ? (
+            <div className="mt-3">
+              <Badge
+                variant={selectedVersion.annotationStats.open > 0 ? 'warning' : 'secondary'}
+                className="tabular-nums"
+              >
+                {t('annotationSummary', {
+                  open: selectedVersion.annotationStats.open,
+                  total: selectedVersion.annotationStats.total,
+                })}
+              </Badge>
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-muted-foreground">{t('noAnnotations')}</p>
+          )
+        ) : null}
       </CardContent>
 
       <CardFooter className="gap-2 border-t border-border bg-muted/35 p-4">
@@ -96,6 +115,26 @@ export function PreviewProductCard({
           aria-label={t('openInNewWindow')}
         >
           <ExternalLink className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="relative"
+          disabled={!selectedVersion}
+          onClick={onOpenAnnotations}
+          title={t('manageAnnotations')}
+          aria-label={t('manageAnnotations')}
+        >
+          <MessageSquareText className="h-4 w-4" />
+          {(selectedVersion?.annotationStats?.open ?? 0) > 0 ? (
+            <Badge
+              variant="warning"
+              className="absolute -right-1 -top-1 h-4 min-w-4 px-1 text-xs tabular-nums"
+            >
+              {selectedVersion?.annotationStats?.open}
+            </Badge>
+          ) : null}
         </Button>
       </CardFooter>
     </Card>
