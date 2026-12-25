@@ -4,6 +4,21 @@ All notable release changes for `Prototype Manage Tool` are tracked here. GitHub
 
 ## Unreleased
 
+## 2.1.1
+
+### Features
+
+- Added the workspace annotation management page at `/preview/[productKey]/annotations` with drill-down entry points from `/preview` product cards (showing per-version annotation counts), the fullscreen `PreviewViewerDialog` header, and owner-only share drawer shortcuts.
+- Added single-version annotation management with offline read-only archive browsing, clickable summary cards, multi-dimensional filtering (status, kind, category, page path, search, and sort), a detail and reply sheet, per-version guest comment toggling (`allowComments`), batch actions (resolve, reopen, delete), Markdown (`.md`) checklist export, and reverse locate-in-prototype navigation (`annotationId` pass-through to `PreviewViewerDialog`).
+- Added user-scoped workspace annotation management APIs under `/api/products/[key]/annotations/*` and `/api/products/[key]/versions/[version]/share` with admin `asUserId` scoping and audit logging.
+- Unified localized branding (`原型管理系统` / `Prototype Management System`) across the workspace sidebar and locale-aware page titles, and added a monochrome geometric SVG favicon at `/icon.svg`.
+
+### Fixes
+
+- Fixed owner note composer background opacity so owner-only notes remain clearly readable over prototype canvases.
+- Removed unused share management and share-token rotation endpoints in favor of fixed per-version share links.
+- Decluttered annotation management list rows and detail sheet layouts for cleaner scanning and compact action density.
+
 ## 2.1.0
 
 ### Breaking Changes
