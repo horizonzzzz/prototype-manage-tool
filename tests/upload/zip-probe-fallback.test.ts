@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const {
   readFileMock,
+  statMock,
   openMock,
   fromBufferMock,
   closeMock,
 } = vi.hoisted(() => ({
   readFileMock: vi.fn(),
+  statMock: vi.fn(),
   openMock: vi.fn(),
   fromBufferMock: vi.fn(),
   closeMock: vi.fn(),
@@ -15,8 +17,10 @@ const {
 vi.mock('node:fs/promises', () => ({
   default: {
     readFile: readFileMock,
+    stat: statMock,
   },
   readFile: readFileMock,
+  stat: statMock,
 }));
 
 vi.mock('yauzl', () => ({
@@ -31,8 +35,9 @@ import { probeZipArchive } from '@/lib/server/fs-utils';
 describe('probeZipArchive fallback path', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    statMock.mockResolvedValue({ size: 1024 });
     readFileMock.mockResolvedValue(Buffer.from('zip-bytes'));
-    fromBufferMock.mockImplementation((buffer: Buffer, _options: unknown, callback: (error: Error | null, zip?: { entryCount: number; close: () => void }) => void) => {
+    fromBufferMock.mockImplementation((_buffer: Buffer, _options: unknown, callback: (error: Error | null, zip?: { entryCount: number; close: () => void }) => void) => {
       callback(null, {
         entryCount: 7,
         close: closeMock,
@@ -63,5 +68,20 @@ describe('probeZipArchive fallback path', () => {
     });
 
     await expect(probeZipArchive('C:/archives/demo.zip')).rejects.toThrow(/End of central directory record signature not found/i);
+  });
+
+  test('does not read oversized archives into memory during buffer fallback', async () => {
+    openMock.mockImplementation((_path: string, _options: unknown, callback: (error: Error | null) => void) => {
+      callback(new Error('End of central directory record signature not found. Either not a zip file, or file is truncated.'));
+    });
+    statMock.mockResolvedValue({ size: 17 * 1024 * 1024 });
+
+    await expect(probeZipArchive('C:/archives/large.zip')).rejects.toThrow(
+      /End of central directory record signature not found/i,
+    );
+
+    expect(statMock).toHaveBeenCalledWith('C:/archives/large.zip');
+    expect(readFileMock).not.toHaveBeenCalled();
+    expect(fromBufferMock).not.toHaveBeenCalled();
   });
 });

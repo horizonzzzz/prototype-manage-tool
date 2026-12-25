@@ -26,10 +26,12 @@ ENV HOSTNAME=0.0.0.0
 ENV DATA_DIR=/app/data
 ENV DATABASE_URL=file:/app/data/sqlite/app.db
 
-# 安装编译原生模块所需的工具 (better-sqlite3 等)
-RUN apk add --no-cache python3 make g++
+# 安装编译原生模块所需的工具 (better-sqlite3 等) 与容器内降权启动所需的 su-exec
+RUN apk add --no-cache python3 make g++ su-exec
 
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate && mkdir -p /app/data
+ENV COREPACK_HOME="/pnpm/corepack"
+
+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate && mkdir -p /app/data && chmod -R a+rX /pnpm
 
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/pnpm-lock.yaml ./pnpm-lock.yaml

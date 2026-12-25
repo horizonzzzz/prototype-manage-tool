@@ -47,6 +47,46 @@ type LoadedIndexContext = {
   artifact: LoadedSourceIndexArtifact | null;
 };
 
+type CachedSourceIndexArtifact = {
+  rawJson: string;
+  artifact: LoadedSourceIndexArtifact;
+};
+
+const MAX_CACHED_SOURCE_INDEX_ARTIFACTS = 8;
+const sourceIndexArtifactCache = new Map<number, CachedSourceIndexArtifact>();
+
+function getCachedSourceIndexArtifact(artifactId: number, rawJson: string) {
+  const cached = sourceIndexArtifactCache.get(artifactId);
+  if (!cached) {
+    return null;
+  }
+
+  // rawJson 比对可在数据库或测试更新内容后立即失效，无需解析即可判断。
+  if (cached.rawJson !== rawJson) {
+    sourceIndexArtifactCache.delete(artifactId);
+    return null;
+  }
+
+  sourceIndexArtifactCache.delete(artifactId);
+  sourceIndexArtifactCache.set(artifactId, cached);
+  return cached.artifact;
+}
+
+function setCachedSourceIndexArtifact(artifactId: number, rawJson: string, artifact: LoadedSourceIndexArtifact) {
+  sourceIndexArtifactCache.delete(artifactId);
+  sourceIndexArtifactCache.set(artifactId, { rawJson, artifact });
+  if (sourceIndexArtifactCache.size > MAX_CACHED_SOURCE_INDEX_ARTIFACTS) {
+    const oldestKey = sourceIndexArtifactCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      sourceIndexArtifactCache.delete(oldestKey);
+    }
+  }
+}
+
+export function __resetSourceIndexArtifactCache() {
+  sourceIndexArtifactCache.clear();
+}
+
 type ComponentContextInput = SourceIndexSelection & {
   componentName: string;
 };
@@ -297,6 +337,7 @@ async function loadIndexContext(scope: McpAccessScope, input: SourceIndexSelecti
             },
             take: 1,
             select: {
+              id: true,
               status: true,
               errorMessage: true,
               contentJson: true,
@@ -349,6 +390,15 @@ async function loadIndexContext(scope: McpAccessScope, input: SourceIndexSelecti
     };
   }
 
+  const cachedArtifact = getCachedSourceIndexArtifact(artifactRecord.id, artifactRecord.contentJson);
+  if (cachedArtifact) {
+    return {
+      ...baseResult,
+      artifact: cachedArtifact,
+      warnings: dedupeStrings([...warnings, ...cachedArtifact.summary.warnings]),
+    };
+  }
+
   try {
     const parsed = JSON.parse(artifactRecord.contentJson) as unknown;
     if (!isLoadedSourceIndexArtifact(parsed)) {
@@ -361,6 +411,7 @@ async function loadIndexContext(scope: McpAccessScope, input: SourceIndexSelecti
       };
     }
 
+    setCachedSourceIndexArtifact(artifactRecord.id, artifactRecord.contentJson, parsed);
     return {
       ...baseResult,
       artifact: parsed,

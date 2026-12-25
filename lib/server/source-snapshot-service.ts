@@ -5,6 +5,7 @@ import fse from 'fs-extra';
 
 import { appConfig } from '@/lib/config';
 import { ensureChildPath, ensureUserVersionPathInsideRoot } from '@/lib/domain/path-safety';
+import { resolveRealChildPath } from '@/lib/server/path-safety';
 import { prisma } from '@/lib/prisma';
 import type { McpAccessScope } from '@/lib/server/mcp-api-key-service';
 import { isProbablyText } from '@/lib/server/source-index-types';
@@ -90,6 +91,10 @@ async function collectDirectoryStats(rootPath: string): Promise<{ fileCount: num
   async function walk(currentPath: string): Promise<void> {
     const entries = await fs.readdir(currentPath, { withFileTypes: true });
     for (const entry of entries) {
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
+
       const entryPath = path.join(currentPath, entry.name);
       if (entry.isDirectory()) {
         await walk(entryPath);
@@ -100,7 +105,7 @@ async function collectDirectoryStats(rootPath: string): Promise<{ fileCount: num
         continue;
       }
 
-      const stats = await fs.stat(entryPath);
+      const stats = await fs.lstat(entryPath);
       fileCount += 1;
       totalBytes += stats.size;
     }
@@ -130,12 +135,16 @@ export async function createSourceSnapshot(input: CreateSourceSnapshotInput) {
     await fse.copy(input.sourceDir, destinationDir, {
       overwrite: true,
       filter: (sourcePath) => {
+        const stats = fse.lstatSync(sourcePath);
+        if (stats.isSymbolicLink()) {
+          return false;
+        }
+
         const baseName = path.basename(sourcePath);
         if (!EXCLUDED_DIRECTORIES.has(baseName)) {
           return true;
         }
 
-        const stats = fse.statSync(sourcePath);
         return !stats.isDirectory();
       },
     });
@@ -430,8 +439,8 @@ export async function resolvePublishedSnapshotVersion(
 export async function getSourceTree(scope: McpAccessScope, productKey: string, version: string, requestedPath?: string, depth = 1) {
   const rootPath = await resolvePublishedSnapshotRoot(scope, productKey, version);
   const normalizedPath = normalizeSnapshotRelativePath(requestedPath);
-  const targetPath = normalizedPath === '.' ? rootPath : ensureChildPath(rootPath, normalizedPath);
-  const stats = await fs.stat(targetPath);
+  const targetPath = normalizedPath === '.' ? rootPath : await resolveRealChildPath(rootPath, normalizedPath);
+  const stats = await fs.lstat(targetPath);
   const maxDepth = Math.max(0, Math.trunc(depth));
 
   async function readNode(absolutePath: string, remainingDepth: number): Promise<{
@@ -454,7 +463,7 @@ export async function getSourceTree(scope: McpAccessScope, productKey: string, v
     }>;
     truncated?: boolean;
   }> {
-    const nodeStats = await fs.stat(absolutePath);
+    const nodeStats = await fs.lstat(absolutePath);
     const relativePath = toPosixRelativePath(rootPath, absolutePath);
 
     if (!nodeStats.isDirectory()) {
@@ -477,12 +486,13 @@ export async function getSourceTree(scope: McpAccessScope, productKey: string, v
     }
 
     const dirEntries = await fs.readdir(absolutePath, { withFileTypes: true });
-    const sortedEntries = [...dirEntries].sort((left, right) => left.name.localeCompare(right.name));
+    const visibleEntries = dirEntries.filter((entry) => !entry.isSymbolicLink());
+    const sortedEntries = [...visibleEntries].sort((left, right) => left.name.localeCompare(right.name));
     const limitedEntries = sortedEntries.slice(0, MAX_DIRECTORY_ENTRIES);
     const entries = await Promise.all(
       limitedEntries.map(async (entry) => {
         const childPath = path.join(absolutePath, entry.name);
-        const childStats = await fs.stat(childPath);
+        const childStats = await fs.lstat(childPath);
         if (childStats.isDirectory() && remainingDepth > 1) {
           return await readNode(childPath, remainingDepth - 1);
         }
@@ -522,8 +532,8 @@ export async function readSourceFile(
 ) {
   const rootPath = await resolvePublishedSnapshotRoot(scope, productKey, version);
   const normalizedPath = normalizeSnapshotRelativePath(filePath);
-  const absolutePath = normalizedPath === '.' ? rootPath : ensureChildPath(rootPath, normalizedPath);
-  const stats = await fs.stat(absolutePath);
+  const absolutePath = normalizedPath === '.' ? rootPath : await resolveRealChildPath(rootPath, normalizedPath);
+  const stats = await fs.lstat(absolutePath);
 
   if (!stats.isFile()) {
     throw new Error('Path is not a file');
@@ -576,6 +586,10 @@ export async function searchSourceFiles(scope: McpAccessScope, productKey: strin
       }
 
       const entryPath = path.join(currentPath, entry.name);
+      if (entry.isSymbolicLink()) {
+        continue;
+      }
+
       if (entry.isDirectory()) {
         await walk(entryPath);
         continue;
@@ -585,7 +599,7 @@ export async function searchSourceFiles(scope: McpAccessScope, productKey: strin
         continue;
       }
 
-      const stats = await fs.stat(entryPath);
+      const stats = await fs.lstat(entryPath);
       if (stats.size > MAX_SEARCH_FILE_BYTES) {
         continue;
       }

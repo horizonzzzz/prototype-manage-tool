@@ -95,6 +95,7 @@ model ProductVersion {
   sourceSnapshot SourceSnapshot?
   shares      PrototypeShare[]
   annotations PrototypeAnnotation[]
+  uploadRecords UploadRecord[]
 
   @@unique([productId, version])
 }
@@ -111,10 +112,14 @@ model SourceSnapshot {
   errorMessage String?
   indexGeneratedAt DateTime?
   indexErrorMessage String?
+  indexAttempts Int          @default(0)
+  indexNextRetryAt DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   version     ProductVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
   indexArtifacts SourceIndexArtifact[]
+
+  @@index([indexStatus, indexNextRetryAt])
 }
 
 model SourceIndexArtifact {
@@ -136,6 +141,7 @@ model SourceIndexArtifact {
 model UploadRecord {
   id           Int      @id @default(autoincrement())
   userId       String
+  versionId    Int?
   productKey   String
   version      String
   fileName     String
@@ -152,6 +158,9 @@ model UploadRecord {
   completedAt  DateTime?
   createdAt    DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productVersion ProductVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([versionId])
 }
 
 model McpApiKey {

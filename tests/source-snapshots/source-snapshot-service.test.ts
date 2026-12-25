@@ -313,6 +313,8 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
           indexStatus: 'indexing',
           indexGeneratedAt: null,
           indexErrorMessage: null,
+          indexAttempts: { increment: 1 },
+          indexNextRetryAt: null,
         },
       }),
     );
@@ -632,6 +634,8 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
           indexStatus: 'indexing',
           indexGeneratedAt: null,
           indexErrorMessage: null,
+          indexAttempts: { increment: 1 },
+          indexNextRetryAt: null,
         },
       }),
     );
@@ -641,6 +645,8 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
         indexStatus: 'failed',
         indexGeneratedAt: null,
         indexErrorMessage: 'artifact creation failed',
+        indexAttempts: 1,
+        indexNextRetryAt: expect.any(Date),
       },
     });
   });
@@ -688,12 +694,23 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
       expect(sourceSnapshotFindManyMock).toHaveBeenCalledWith({
         where: {
           status: 'ready',
-          indexStatus: {
-            in: ['pending', 'failed'],
-          },
           version: {
             status: 'published',
           },
+          OR: [
+            {
+              indexStatus: 'pending',
+            },
+            {
+              indexStatus: 'failed',
+              indexAttempts: {
+                lt: 3,
+              },
+              indexNextRetryAt: {
+                lte: new Date(1_000),
+              },
+            },
+          ],
         },
         select: {
           versionId: true,
@@ -718,7 +735,9 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
 
       now += 30_000;
       await ensureSourceIndexBackfillScheduled();
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      for (let attempt = 0; attempt < 400 && sourceSnapshotFindUniqueMock.mock.calls.length < 2; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
 
       expect(sourceSnapshotFindManyMock).toHaveBeenCalledTimes(2);
       expect(sourceSnapshotFindUniqueMock).toHaveBeenCalledTimes(2);
@@ -1139,6 +1158,48 @@ describe('source snapshot service', { timeout: SOURCE_SNAPSHOT_INTEGRATION_TIMEO
           },
         }),
       }),
+    );
+  });
+
+  test('skips symbolic links when creating a source snapshot', async () => {
+    const sourceDir = path.join(tmpDir, 'source-symlink');
+    const outsideFile = path.join(tmpDir, 'outside-secret.txt');
+    await fse.ensureDir(sourceDir);
+    await fs.writeFile(path.join(sourceDir, 'README.md'), 'keep');
+    await fs.writeFile(outsideFile, 'secret');
+    await fs.symlink(outsideFile, path.join(sourceDir, 'leak.txt'));
+
+    await createSourceSnapshot({
+      userId: 'user-1',
+      versionId: 3001,
+      productKey: 'crm',
+      version: 'v4.0.0',
+      sourceDir,
+    });
+
+    const snapshotDir = path.join(testState.sourceSnapshotsDir, 'user-1', 'crm', 'v4.0.0');
+    await expect(fse.pathExists(path.join(snapshotDir, 'README.md'))).resolves.toBe(true);
+    await expect(fse.pathExists(path.join(snapshotDir, 'leak.txt'))).resolves.toBe(false);
+  });
+
+  test('rejects reading a source file that is a symlink escaping the snapshot root', async () => {
+    const snapshotDir = path.join(testState.sourceSnapshotsDir, 'user-1', 'crm', 'v1.0.0');
+    const outsideFile = path.join(tmpDir, 'outside-secret.txt');
+    await fse.ensureDir(snapshotDir);
+    await fs.writeFile(outsideFile, 'export const secret = true;\n');
+    await fs.symlink(outsideFile, path.join(snapshotDir, 'leak.ts'));
+    productVersionFindFirstMock.mockResolvedValue({
+      version: 'v1.0.0',
+      isDefault: true,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      sourceSnapshot: {
+        status: 'ready',
+        rootPath: snapshotDir,
+      },
+    });
+
+    await expect(readSourceFile(mcpAccessScope, 'crm', 'v1.0.0', 'leak.ts')).rejects.toThrow(
+      'Symbolic links are not allowed',
     );
   });
 });

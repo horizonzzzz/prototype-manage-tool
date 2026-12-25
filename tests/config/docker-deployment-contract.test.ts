@@ -71,4 +71,46 @@ describe('Docker deployment contract', () => {
     expect(envExample).toMatch(/^APP_URL=http:\/\/localhost:3000$/m);
     expect(envExample).toMatch(/^SEED_DEMO_ON_START=false$/m);
   });
+
+  test('compose requires a runtime AUTH_SECRET and caps container memory', () => {
+    const compose = readProjectSource('compose.yml');
+    const appBlock = compose.match(/^\s{2}app:\s*([\s\S]*?)(?=^\s{2}[a-z-]+:|(?![\s\S]))/im)?.[1] ?? '';
+
+    expect(appBlock).toContain('AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}');
+    expect(appBlock).toContain('mem_limit: ${APP_MEM_LIMIT:-2g}');
+    expect(appBlock).toContain('MCP_TOKEN_ENCRYPTION_KEY: ${MCP_TOKEN_ENCRYPTION_KEY:-}');
+  });
+
+  test('runner image installs su-exec and makes corepack cache readable before dropping privileges', () => {
+    const dockerfile = readProjectSource('Dockerfile');
+    const runnerStage = getStageBlock(dockerfile, 'runner');
+
+    expect(runnerStage).toContain('su-exec');
+    expect(runnerStage).toContain('ENV COREPACK_HOME="/pnpm/corepack"');
+    expect(runnerStage.indexOf('ENV COREPACK_HOME="/pnpm/corepack"')).toBeLessThan(
+      runnerStage.indexOf('corepack prepare pnpm@10.33.0 --activate'),
+    );
+    expect(runnerStage).toContain('chmod -R a+rX /pnpm');
+    expect(runnerStage).not.toMatch(/^USER\s+node\s*$/m);
+  });
+
+  test('entrypoint rejects weak AUTH_SECRET values before anything else', () => {
+    const entrypoint = readProjectSource('docker/entrypoint.sh');
+
+    expect(entrypoint).toContain('AUTH_SECRET="${AUTH_SECRET:-}"');
+    expect(entrypoint).toContain('[ -z "$AUTH_SECRET" ]');
+    expect(entrypoint).toContain('replace-with-a-long-random-string');
+    expect(entrypoint).toContain('"${#AUTH_SECRET}" -lt 32');
+    expect(entrypoint).toContain('exit 1');
+  });
+
+  test('entrypoint drops privileges to node when started as root', () => {
+    const entrypoint = readProjectSource('docker/entrypoint.sh');
+
+    expect(entrypoint).toContain('[ "$(id -u)" -eq 0 ]');
+    expect(entrypoint).toContain('chown -R node:node /app/data');
+    expect(entrypoint).toContain('su-exec node pnpm db:push');
+    expect(entrypoint).toContain('su-exec node pnpm db:seed');
+    expect(entrypoint).toContain('exec su-exec node "$@"');
+  });
 });

@@ -128,7 +128,7 @@ vi.mock('@/lib/prisma', () => ({
       create: vi.fn(),
     },
     productVersion: {
-      findFirst: productVersionFindFirstMock,
+      findUnique: productVersionFindFirstMock,
       update: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -215,6 +215,7 @@ describe('build-job-service source snapshot integration', () => {
       userId: 'user-1',
       productKey: 'crm',
       version: 'v1.0.0',
+      versionId: 701,
       fileName: 'crm-v1.zip',
       stepsJson: stringifyJobSteps(buildInitialJobSteps()),
       currentStep: 'extract',
@@ -222,22 +223,23 @@ describe('build-job-service source snapshot integration', () => {
     };
     uploadRecordFindUniqueMock.mockResolvedValue(job);
     uploadRecordUpdateMock.mockResolvedValue({});
-    productVersionFindFirstMock.mockResolvedValue({ id: 701 });
+    productVersionFindFirstMock.mockResolvedValue({ id: 701, status: 'building' });
 
     txUploadRecordFindUniqueOrThrowMock.mockResolvedValue({
       id: 7,
       userId: 'user-1',
       productKey: 'crm',
       version: 'v1.0.0',
+      versionId: 701,
     });
-    txProductVersionFindFirstMock.mockResolvedValue({ id: 701, productId: 99 });
+    txProductVersionFindFirstMock.mockResolvedValue({ id: 701, productId: 99, status: 'building' });
     txProductVersionUpdateManyMock.mockResolvedValue({ count: 1 });
     txProductVersionUpdateMock.mockResolvedValue({});
     txUploadRecordUpdateMock.mockResolvedValue({});
     transactionMock.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         productVersion: {
-          findFirst: txProductVersionFindFirstMock,
+          findUnique: txProductVersionFindFirstMock,
           updateMany: txProductVersionUpdateManyMock,
           update: txProductVersionUpdateMock,
         },

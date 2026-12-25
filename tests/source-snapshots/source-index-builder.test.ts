@@ -1242,4 +1242,29 @@ describe('source index semantic project bootstrap', () => {
       isDefaultExport: false,
     });
   });
+  test('rejects snapshots that exceed the index file limit', async () => {
+    const rootPath = await fs.mkdtemp(path.join(os.tmpdir(), 'source-index-file-limit-'));
+    tempRoots.push(rootPath);
+    await fs.writeFile(path.join(rootPath, 'a.txt'), 'a');
+    await fs.writeFile(path.join(rootPath, 'b.txt'), 'b');
+    await fs.writeFile(path.join(rootPath, 'c.txt'), 'c');
+
+    await expect(buildSourceIndexArtifact(rootPath, 120, { maxFiles: 2 })).rejects.toThrow(
+      'Source snapshot exceeds index file limit',
+    );
+  });
+
+  test('skips symbolic links while scanning the snapshot root', async () => {
+    const rootPath = await fs.mkdtemp(path.join(os.tmpdir(), 'source-index-symlink-'));
+    const outsidePath = await fs.mkdtemp(path.join(os.tmpdir(), 'source-index-outside-'));
+    tempRoots.push(rootPath, outsidePath);
+    await fs.writeFile(path.join(rootPath, 'index.ts'), 'export const value = 1;\n');
+    await fs.writeFile(path.join(outsidePath, 'secret.ts'), 'export const secret = 2;\n');
+    await fs.symlink(outsidePath, path.join(rootPath, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+
+    const artifact = await buildSourceIndexArtifact(rootPath, 121);
+
+    expect(artifact.files.some((file) => file.path.includes('secret.ts'))).toBe(false);
+  });
+
 });

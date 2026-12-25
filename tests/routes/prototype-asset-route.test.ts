@@ -15,6 +15,7 @@ vi.mock('@/lib/server/share-service', () => ({
 import { GET } from '@/app/p/[token]/[...slug]/route';
 
 let tempRoot = '';
+let outsideRoot = '';
 
 function context(token: string, slug: string[]) {
   return { params: Promise.resolve({ token, slug }) };
@@ -23,11 +24,14 @@ function context(token: string, slug: string[]) {
 describe('/p/[token]/[...slug]', () => {
   beforeAll(async () => {
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'pmt-asset-route-'));
+    outsideRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'pmt-asset-outside-'));
     await fs.writeFile(path.join(tempRoot, 'index.html'), '<html><body>preview</body></html>');
+    await fs.writeFile(path.join(outsideRoot, 'secret.txt'), 'secret');
   });
 
   afterAll(async () => {
     await fs.rm(tempRoot, { recursive: true, force: true });
+    await fs.rm(outsideRoot, { recursive: true, force: true });
   });
 
   beforeEach(() => {
@@ -39,7 +43,7 @@ describe('/p/[token]/[...slug]', () => {
     });
   });
 
-  test('serves static files with content type and no-store cache policy for an active share', async () => {
+  test('serves static files with content type, no-store cache policy, and security headers for an active share', async () => {
     const response = await GET(
       new Request('http://localhost/p/share-token/index.html'),
       context('share-token', ['index.html']),
@@ -48,6 +52,10 @@ describe('/p/[token]/[...slug]', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/html');
     expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('content-length')).toBe(
+      String((await fs.stat(path.join(tempRoot, 'index.html'))).size),
+    );
     await expect(response.text()).resolves.toContain('preview');
   });
 
@@ -73,6 +81,20 @@ describe('/p/[token]/[...slug]', () => {
       expect(response.status).toBe(404);
     } finally {
       await fs.rm(secretPath, { force: true });
+    }
+  });
+
+  test('returns 404 when a symlink escapes the published storage root', async () => {
+    const symlinkPath = path.join(tempRoot, 'escape-link.txt');
+    await fs.symlink(path.join(outsideRoot, 'secret.txt'), symlinkPath);
+    try {
+      const response = await GET(
+        new Request('http://localhost/p/share-token/escape-link.txt'),
+        context('share-token', ['escape-link.txt']),
+      );
+      expect(response.status).toBe(404);
+    } finally {
+      await fs.rm(symlinkPath, { force: true });
     }
   });
 

@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import fs from 'node:fs/promises';
 
 import { fail } from '@/lib/api';
 import { resolveApiAccessScope } from '@/lib/server/access-scope';
+import { createFileWebStream } from '@/lib/server/path-safety';
 import { getVersionSourceArchive } from '@/lib/server/upload-service';
 
 type Context = {
@@ -32,12 +33,18 @@ export async function GET(request: Request, context: Context) {
       return fail('Original zip unavailable', 404);
     }
 
-    const fileBuffer = await readFile(sourceArchive.filePath);
-    return new Response(fileBuffer, {
+    const stat = await fs.stat(sourceArchive.filePath);
+    if (!stat.isFile()) {
+      return fail('Original zip unavailable', 404);
+    }
+
+    return new Response(createFileWebStream(sourceArchive.filePath), {
       status: 200,
       headers: {
         'Content-Type': 'application/zip',
         'Content-Disposition': buildContentDisposition(sourceArchive.fileName),
+        'Content-Length': String(stat.size),
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch (error) {

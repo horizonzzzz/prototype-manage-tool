@@ -25,6 +25,10 @@ type InstallCommandOptions = {
   cacheDir?: string | null;
   registry?: string | null;
 };
+export type InstallCommand = {
+  command: PackageManagerName;
+  args: string[];
+};
 
 const LINUX_MAX_OPEN_FILES_RE = /^Max open files\s+(\d+|unlimited)\s+(\d+|unlimited)\s+files$/mi;
 const PUBLISHABLE_TEXT_EXTENSIONS = new Set(['.css', '.html']);
@@ -213,11 +217,11 @@ export async function detectPackageManager(projectDir: string): Promise<PackageM
   return 'npm';
 }
 
-export async function getInstallCommand(
+export async function getInstallCommandArgs(
   projectDir: string,
   packageManager: PackageManagerName,
   options: InstallCommandOptions = {},
-) {
+): Promise<InstallCommand> {
   const cacheDir = options.cacheDir?.trim();
   const registry = options.registry?.trim();
   const cacheArg = cacheDir
@@ -226,17 +230,30 @@ export async function getInstallCommand(
   const registryArg = registry ? [`--registry=${registry}`] : [];
 
   if (packageManager === 'pnpm') {
-    const args = ['pnpm', 'install'];
+    const args = ['install'];
     if (await pathExists(path.join(projectDir, 'pnpm-lock.yaml'))) {
       args.push('--frozen-lockfile');
     }
     args.push('--prod=false', ...cacheArg, ...registryArg);
-    return args.join(' ');
+    return { command: packageManager, args };
   }
 
-  const args = ['npm', (await pathExists(path.join(projectDir, 'package-lock.json'))) ? 'ci' : 'install', '--include=dev'];
-  args.push(...cacheArg, ...registryArg);
-  return args.join(' ');
+  const args = [
+    (await pathExists(path.join(projectDir, 'package-lock.json'))) ? 'ci' : 'install',
+    '--include=dev',
+    ...cacheArg,
+    ...registryArg,
+  ];
+  return { command: packageManager, args };
+}
+
+export async function getInstallCommand(
+  projectDir: string,
+  packageManager: PackageManagerName,
+  options: InstallCommandOptions = {},
+) {
+  const { command, args } = await getInstallCommandArgs(projectDir, packageManager, options);
+  return [command, ...args].join(' ');
 }
 
 export async function validateBuildOutput(distDir: string) {

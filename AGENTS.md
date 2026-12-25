@@ -80,7 +80,7 @@ Prisma CLI datasource resolution now also depends on `prisma.config.ts`, and run
 When investigating behavior, start here:
 
 - `instrumentation.ts`
-  Bootstraps the optional env-managed admin account and starts the process-level source-index backfill loop for published snapshots on Node.js server boot.
+  Bootstraps the optional env-managed admin account, recovers interrupted `queued`/`running` build jobs and stuck `indexing` source snapshots, registers `SIGTERM`/`SIGINT` child-process cleanup hooks, and starts the process-level source-index backfill loop for published snapshots on Node.js server boot.
 - [proxy.ts](/D:/Work/prototype-manage-tool/proxy.ts)
   Owns locale negotiation and route matching for internationalized pages.
 - [i18n/routing.ts](/D:/Work/prototype-manage-tool/i18n/routing.ts)
@@ -269,17 +269,33 @@ Source of truth:
 - [prisma.config.ts](/D:/Work/prototype-manage-tool/prisma.config.ts)
 - [lib/prisma.ts](/D:/Work/prototype-manage-tool/lib/prisma.ts)
 
+New focused runtime modules & behaviors:
+
+- `lib/server/path-safety.ts` & `lib/server/multipart-upload.ts`: enforce realpath/no-symlink file access checks, web streaming responses (`X-Content-Type-Options: nosniff` on `/p/*` and downloads), and streaming `busboy` multipart upload parsing with early `Content-Length` and byte-limit enforcement.
+- `lib/server/build-job-service.ts`: runs installs/builds with an env allowlist, step timeouts with process-group termination, capped logs, `UploadRecord.versionId` binding, startup recovery, and post-job workspace cleanup (`extract`, `node_modules`, per-job cache).
+- `lib/server/source-index-builder.ts` & `scripts/source-index-worker.ts`: execute `ts-morph` indexing in a constrained subprocess with file/size limits, bounded retry backoff (`indexAttempts` / `indexNextRetryAt`), and an LRU cache in `lib/server/source-index-service.ts`.
+- `Dockerfile` / `docker/entrypoint.sh` / `compose.yml`: validate `AUTH_SECRET` on startup, chown `/app/data` to `node:node` when started as root, drop privileges with `su-exec node`, and enforce `mem_limit`.
+
 Important env vars:
 
 - `APP_URL`
-- `AUTH_SECRET`
+- `APP_MEM_LIMIT` (default `2g` in `compose.yml`)
+- `AUTH_SECRET` (validated in `docker/entrypoint.sh`: non-empty, length >= 32, non-placeholder)
 - `ADMIN_EMAIL` (optional env-managed admin email)
 - `ADMIN_PASSWORD_HASH` (recommended `salt:hash` from `pnpm admin:hash-password`; env is the single source of truth for the admin password)
 - `ADMIN_PASSWORD` (optional plaintext fallback for local development)
 - `DATA_DIR`
 - `DATABASE_URL`
 - `UPLOAD_MAX_MB`
-- `MCP_TOKEN_ENCRYPTION_KEY`
+- `UPLOAD_MAX_EXTRACTED_MB` (default `1024`)
+- `UPLOAD_MAX_ENTRIES` (default `20000`)
+- `BUILD_JOB_INSTALL_TIMEOUT_MS` (default `600000`)
+- `BUILD_JOB_BUILD_TIMEOUT_MS` (default `300000`)
+- `SOURCE_INDEX_MAX_FILES` (default `5000`)
+- `SOURCE_INDEX_MAX_TOTAL_MB` (default `50`)
+- `SOURCE_INDEX_TIMEOUT_MS` (default `120000`)
+- `SOURCE_INDEX_MAX_MEMORY_MB` (default `768`)
+- `MCP_TOKEN_ENCRYPTION_KEY` (empty/whitespace values fall back to `AUTH_SECRET`; set explicitly in production so rotating `AUTH_SECRET` does not break existing keys)
 
 Notes:
 

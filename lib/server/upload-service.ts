@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import fse from 'fs-extra';
 
 import { appConfig } from '@/lib/config';
@@ -19,7 +21,7 @@ type UploadInput = {
   remark?: string;
   fileName: string;
   fileSize: number;
-  buffer: Buffer;
+  tempArchivePath: string;
 };
 
 type VersionDownloadabilityMap = Record<string, boolean>;
@@ -33,21 +35,15 @@ function createDisabledDownloadabilityMap(versions: string[]): VersionDownloadab
   return Object.fromEntries(versions.map((version) => [version, false]));
 }
 
-function isUploadRecordCompatibilityError(error: unknown) {
-  if (!error || typeof error !== 'object') {
-    return false;
+async function removeBuildJobDirs(recordIds: number[]) {
+  const buildJobsDir = appConfig.buildJobsDir;
+  if (!buildJobsDir || recordIds.length === 0) {
+    return;
   }
 
-  const maybeCode = 'code' in error ? error.code : undefined;
-  if (maybeCode === 'P2022') {
-    return true;
-  }
-
-  if (!(error instanceof Error)) {
-    return false;
-  }
-
-  return /sourcearchivepath|workspacepath|publishedpath|no such column|does not exist/i.test(error.message);
+  await Promise.all(
+    recordIds.map((recordId) => fse.remove(path.join(buildJobsDir, String(recordId))).catch(() => {})),
+  );
 }
 
 export async function setDefaultVersion(userId: string, versionId: number) {
@@ -116,6 +112,29 @@ export async function deleteVersion(userId: string, versionId: number) {
     throw new Error('Version not found');
   }
 
+  const relatedJobWhere = {
+    OR: [
+      { versionId: version.id },
+      { userId, productKey: version.product.key, version: version.version },
+    ],
+  };
+
+  const activeJob = await prisma.uploadRecord.findFirst({
+    where: {
+      ...relatedJobWhere,
+      status: { in: ['queued', 'running'] },
+    },
+    select: { id: true },
+  });
+  if (activeJob) {
+    throw new Error('Version has an active build job; please wait until it finishes');
+  }
+
+  const relatedRecords = await prisma.uploadRecord.findMany({
+    where: relatedJobWhere,
+    select: { id: true },
+  });
+
   await prisma.$transaction(async (transaction) => {
     await transaction.productVersion.delete({ where: { id: versionId } });
 
@@ -136,6 +155,7 @@ export async function deleteVersion(userId: string, versionId: number) {
   await fse.remove(targetDir);
   await deleteSourceIndexForVersion(userId, version.product.key, version.version);
   await deleteSourceSnapshotForVersion(userId, version.product.key, version.version);
+  await removeBuildJobDirs(relatedRecords.map((record) => record.id));
 }
 
 export async function deleteProduct(userId: string, productKey: string) {
@@ -147,6 +167,23 @@ export async function deleteProduct(userId: string, productKey: string) {
   if (!product) {
     throw new Error('Product not found');
   }
+
+  const activeJob = await prisma.uploadRecord.findFirst({
+    where: {
+      userId,
+      productKey,
+      status: { in: ['queued', 'running'] },
+    },
+    select: { id: true },
+  });
+  if (activeJob) {
+    throw new Error('Product has an active build job; please wait until it finishes');
+  }
+
+  const relatedRecords = await prisma.uploadRecord.findMany({
+    where: { userId, productKey },
+    select: { id: true },
+  });
 
   await prisma.$transaction(async (transaction) => {
     await transaction.uploadRecord.deleteMany({
@@ -162,6 +199,7 @@ export async function deleteProduct(userId: string, productKey: string) {
   await fse.remove(targetDir);
   await deleteSourceIndexesForProduct(userId, productKey);
   await deleteSourceSnapshotsForProduct(userId, productKey);
+  await removeBuildJobDirs(relatedRecords.map((record) => record.id));
 }
 
 export async function processPrototypeUpload(input: UploadInput) {
@@ -175,28 +213,19 @@ export async function getVersionDownloadabilityMap(userId: string, productKey: s
 
   const downloadabilityMap = createDisabledDownloadabilityMap(versions);
 
-  let records: Array<{ version: string; sourceArchivePath: string | null }> = [];
-  try {
-    records = await prisma.uploadRecord.findMany({
-      where: {
-        userId,
-        productKey,
-        version: { in: versions },
-        status: 'success',
-      },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        version: true,
-        sourceArchivePath: true,
-      },
-    });
-  } catch (error) {
-    if (isUploadRecordCompatibilityError(error)) {
-      return downloadabilityMap;
-    }
-
-    throw error;
-  }
+  const records = await prisma.uploadRecord.findMany({
+    where: {
+      userId,
+      productKey,
+      version: { in: versions },
+      status: 'success',
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      version: true,
+      sourceArchivePath: true,
+    },
+  });
 
   const latestArchivePathByVersion = new Map<string, string | null>();
   for (const record of records) {
@@ -233,28 +262,19 @@ export async function getVersionSourceArchive(userId: string, versionId: number)
     throw new Error('Version not found');
   }
 
-  let record: { fileName: string; sourceArchivePath: string | null } | null = null;
-  try {
-    record = await prisma.uploadRecord.findFirst({
-      where: {
-        userId,
-        productKey: version.product.key,
-        version: version.version,
-        status: 'success',
-      },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        fileName: true,
-        sourceArchivePath: true,
-      },
-    });
-  } catch (error) {
-    if (isUploadRecordCompatibilityError(error)) {
-      return null;
-    }
-
-    throw error;
-  }
+  const record: { fileName: string; sourceArchivePath: string | null } | null = await prisma.uploadRecord.findFirst({
+    where: {
+      userId,
+      productKey: version.product.key,
+      version: version.version,
+      status: 'success',
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      fileName: true,
+      sourceArchivePath: true,
+    },
+  });
 
   if (!record?.sourceArchivePath) {
     return null;

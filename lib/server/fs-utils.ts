@@ -43,7 +43,14 @@ function shouldFallbackToBufferOpen(error: unknown) {
   return error instanceof Error && RETRYABLE_EOCD_ERROR.test(error.message);
 }
 
+const ZIP_BUFFER_FALLBACK_MAX_BYTES = 16 * 1024 * 1024;
+
 async function openZipFromBuffer(filePath: string) {
+  const stats = await fs.stat(filePath);
+  if (stats.size > ZIP_BUFFER_FALLBACK_MAX_BYTES) {
+    throw new Error('Zip file is too large for in-memory fallback');
+  }
+
   const buffer = await fs.readFile(filePath);
 
   return await new Promise<yauzl.ZipFile>((resolve, reject) => {
@@ -90,10 +97,66 @@ export async function probeZipArchive(zipPath: string) {
   }
 }
 
-async function extractEntry(zipFile: yauzl.ZipFile, entry: yauzl.Entry, tempDir: string) {
+export type ExtractZipLimits = {
+  maxExtractedBytes?: number;
+  maxEntries?: number;
+  maxFileBytes?: number;
+  maxCompressionRatio?: number;
+};
+
+type ResolvedExtractLimits = {
+  maxExtractedBytes: number;
+  maxEntries: number;
+  maxFileBytes: number;
+  maxCompressionRatio: number;
+};
+
+const DEFAULT_MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_MAX_ENTRIES = 20000;
+const MAX_SINGLE_FILE_BYTES_CAP = 512 * 1024 * 1024;
+const DEFAULT_MAX_COMPRESSION_RATIO = 100;
+const COMPRESSION_RATIO_MIN_BYTES = 1024 * 1024;
+const POSIX_SYMLINK_FILE_MODE = 0o120000;
+
+type UploadLimitConfig = typeof appConfig & {
+  uploadMaxExtractedBytes?: number;
+  uploadMaxEntries?: number;
+};
+
+function resolveExtractLimits(limits?: ExtractZipLimits): ResolvedExtractLimits {
+  const limitConfig = appConfig as UploadLimitConfig;
+  const maxExtractedBytes = limits?.maxExtractedBytes ?? limitConfig.uploadMaxExtractedBytes ?? DEFAULT_MAX_EXTRACTED_BYTES;
+  const maxEntries = limits?.maxEntries ?? limitConfig.uploadMaxEntries ?? DEFAULT_MAX_ENTRIES;
+  const maxFileBytes = limits?.maxFileBytes ?? Math.min(maxExtractedBytes, MAX_SINGLE_FILE_BYTES_CAP);
+  const maxCompressionRatio = limits?.maxCompressionRatio ?? DEFAULT_MAX_COMPRESSION_RATIO;
+
+  return {
+    maxExtractedBytes,
+    maxEntries,
+    maxFileBytes,
+    maxCompressionRatio,
+  };
+}
+
+async function extractEntry(
+  zipFile: yauzl.ZipFile,
+  entry: yauzl.Entry,
+  tempDir: string,
+  limits: ResolvedExtractLimits,
+  state: { totalExtractedBytes: number },
+) {
   const normalizedPath = entry.fileName.replace(/\\/g, '/');
   // 先做路径越界校验，避免恶意路径通过忽略规则绕过检查。
   const destinationPath = ensureChildPath(tempDir, normalizedPath);
+
+  const entryMetadata = entry as yauzl.Entry & {
+    externalFileAttributes: number;
+    compressedSize: number;
+  };
+  const posixMode = (entryMetadata.externalFileAttributes >>> 16) & 0o170000;
+  if (posixMode === POSIX_SYMLINK_FILE_MODE) {
+    throw new Error('Archive contains symbolic link entry');
+  }
 
   if (shouldIgnoreArchiveEntry(normalizedPath)) {
     return;
@@ -115,33 +178,118 @@ async function extractEntry(zipFile: yauzl.ZipFile, entry: yauzl.Entry, tempDir:
 
       const { createWriteStream } = await import('node:fs');
       const writeStream = createWriteStream(destinationPath);
-      stream.on('error', reject);
-      writeStream.on('error', reject);
-      writeStream.on('close', () => resolve());
+      let entryBytes = 0;
+      let settled = false;
+
+      const fail = (failure: Error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        stream.destroy();
+        writeStream.destroy();
+        reject(failure);
+      };
+
+      stream.on('error', fail);
+      writeStream.on('error', fail);
+      // 只信任流中实际解压出的字节，不信任 zip 头部声明的 uncompressedSize。
+      stream.on('data', (chunk: string | Buffer) => {
+        if (settled) {
+          return;
+        }
+        const chunkBytes = typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.length;
+        entryBytes += chunkBytes;
+        state.totalExtractedBytes += chunkBytes;
+
+        if (entryBytes > limits.maxFileBytes) {
+          fail(new Error('Zip entry exceeds maximum allowed file size'));
+          return;
+        }
+
+        if (state.totalExtractedBytes > limits.maxExtractedBytes) {
+          fail(new Error('Archive exceeds maximum allowed extracted size'));
+          return;
+        }
+
+        if (
+          entryMetadata.compressedSize > 0 &&
+          entryBytes > COMPRESSION_RATIO_MIN_BYTES &&
+          entryBytes > entryMetadata.compressedSize * limits.maxCompressionRatio
+        ) {
+          fail(new Error('Zip entry exceeds maximum allowed compression ratio'));
+        }
+      });
+      writeStream.on('close', () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        resolve();
+      });
       stream.pipe(writeStream);
     });
   });
 }
 
-export async function extractZipToTemp(zipPath: string, tempDir: string) {
+export async function extractZipToTemp(zipPath: string, tempDir: string, limits?: ExtractZipLimits) {
+  const resolvedLimits = resolveExtractLimits(limits);
   const zipFile = await openZip(zipPath);
   await fse.ensureDir(tempDir);
 
+  const state = { totalExtractedBytes: 0 };
+  let entryCount = 0;
+
   return await new Promise<void>((resolve, reject) => {
+    let settled = false;
+
+    const fail = async (error: unknown) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      zipFile.close();
+      try {
+        await fse.remove(tempDir);
+      } catch {
+        // 清理失败时保留原始错误，避免掩盖超限原因。
+      }
+      reject(error);
+    };
+
     zipFile.readEntry();
 
     zipFile.on('entry', async (entry: yauzl.Entry) => {
+      if (settled) {
+        return;
+      }
+      entryCount += 1;
+
       try {
-        await extractEntry(zipFile, entry, tempDir);
+        if (entryCount > resolvedLimits.maxEntries) {
+          throw new Error('Archive exceeds maximum allowed entry count');
+        }
+
+        await extractEntry(zipFile, entry, tempDir, resolvedLimits, state);
+        if (settled) {
+          return;
+        }
         zipFile.readEntry();
       } catch (error) {
-        zipFile.close();
-        reject(error);
+        await fail(error);
       }
     });
 
-    zipFile.on('end', () => resolve());
-    zipFile.on('error', reject);
+    zipFile.on('end', () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve();
+    });
+    zipFile.on('error', (error) => {
+      void fail(error);
+    });
   });
 }
 
@@ -217,6 +365,15 @@ export async function publishExtractedDir(userId: string, productKey: string, ve
   const destinationDir = ensureUserVersionPathInsideRoot(appConfig.prototypesDir, userId, productKey, version);
   await fse.remove(destinationDir);
   await fse.ensureDir(path.dirname(destinationDir));
-  await fse.copy(sourceDir, destinationDir, { overwrite: true });
+  await fse.copy(sourceDir, destinationDir, {
+    overwrite: true,
+    filter: (sourcePath) => {
+      const stats = fse.lstatSync(sourcePath);
+      if (stats.isSymbolicLink()) {
+        throw new Error('Refusing to publish symbolic link');
+      }
+      return true;
+    },
+  });
   return destinationDir;
 }

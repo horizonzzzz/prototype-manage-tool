@@ -6,7 +6,7 @@ import path from 'node:path';
 import mime from 'mime-types';
 import { NextResponse } from 'next/server';
 
-import { ensureChildPath } from '@/lib/domain/path-safety';
+import { createFileWebStream, resolveRealChildPath } from '@/lib/server/path-safety';
 import { resolveActiveShareByToken } from '@/lib/server/share-service';
 
 type Context = {
@@ -26,20 +26,21 @@ export async function GET(_: Request, context: Context) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const filePath = ensureChildPath(resolved.version.storagePath, ...slug);
-    const stat = await fs.stat(filePath);
+    const filePath = await resolveRealChildPath(resolved.version.storagePath, ...slug);
+    const stat = await fs.lstat(filePath);
 
     if (!stat.isFile()) {
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const content = await fs.readFile(filePath);
     const contentType = mime.lookup(path.basename(filePath)) || 'application/octet-stream';
 
-    return new NextResponse(content, {
+    return new NextResponse(createFileWebStream(filePath), {
       headers: {
         'Content-Type': contentType.toString(),
         'Cache-Control': 'no-store',
+        'Content-Length': String(stat.size),
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch {

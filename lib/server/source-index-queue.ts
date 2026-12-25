@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { rebuildSourceSnapshotIndex } from '@/lib/server/source-index-builder';
+import { MAX_INDEX_ATTEMPTS, rebuildSourceSnapshotIndex } from '@/lib/server/source-index-builder';
 
 type SourceIndexQueueState = {
   queue: number[];
@@ -72,6 +72,21 @@ async function drainSourceIndexQueue() {
   }
 }
 
+export async function recoverStuckSourceIndexes(): Promise<number> {
+  // 进程异常退出会留下永久 indexing 的记录，启动时重置为 pending 让回填重新接手。
+  const result = await prisma.sourceSnapshot.updateMany({
+    where: {
+      indexStatus: 'indexing',
+    },
+    data: {
+      indexStatus: 'pending',
+      indexNextRetryAt: null,
+    },
+  });
+
+  return result.count;
+}
+
 export function scheduleSourceSnapshotIndexBuild(versionId: number) {
   startSourceIndexBackfillLoop();
   const state = getSourceIndexQueueState();
@@ -134,15 +149,27 @@ export async function ensureSourceIndexBackfillScheduled() {
   state.lastRunAt = now;
   state.promise = (async () => {
     try {
+      const retryCutoff = new Date(now);
       const snapshots = await prisma.sourceSnapshot.findMany({
         where: {
           status: 'ready',
-          indexStatus: {
-            in: ['pending', 'failed'],
-          },
           version: {
             status: 'published',
           },
+          OR: [
+            {
+              indexStatus: 'pending',
+            },
+            {
+              indexStatus: 'failed',
+              indexAttempts: {
+                lt: MAX_INDEX_ATTEMPTS,
+              },
+              indexNextRetryAt: {
+                lte: retryCutoff,
+              },
+            },
+          ],
         },
         select: {
           versionId: true,

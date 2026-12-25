@@ -128,7 +128,7 @@ vi.mock('@/lib/prisma', () => ({
       create: vi.fn(),
     },
     productVersion: {
-      findFirst: productVersionFindFirstMock,
+      findUnique: productVersionFindFirstMock,
       create: vi.fn(),
     },
     product: {
@@ -213,32 +213,33 @@ describe('build-job-service default version promotion', () => {
 
     uploadRecordFindUniqueMock.mockResolvedValue({
       id: 7,
+      userId: 'user-1',
       productKey: 'crm',
       version: 'v2.0.0',
+      versionId: 702,
       fileName: 'crm-v2.zip',
       stepsJson: stringifyJobSteps(buildInitialJobSteps()),
       currentStep: 'extract',
       createdAt: new Date('2026-04-09T00:00:00.000Z'),
     });
     uploadRecordUpdateMock.mockResolvedValue({});
-    productVersionFindFirstMock.mockResolvedValue({ id: 702 });
+    productVersionFindFirstMock.mockResolvedValue({ id: 702, status: 'building' });
 
     txUploadRecordFindUniqueOrThrowMock.mockResolvedValue({
       id: 7,
       productKey: 'crm',
       version: 'v2.0.0',
+      versionId: 702,
       userId: 'user-1',
     });
-    txProductVersionFindFirstMock
-      .mockResolvedValueOnce({ id: 702, productId: 1 })
-      .mockResolvedValueOnce({ id: 701, productId: 1, status: 'published' });
+    txProductVersionFindFirstMock.mockResolvedValue({ id: 702, productId: 1, status: 'building' });
     txProductVersionUpdateManyMock.mockResolvedValue({ count: 2 });
     txProductVersionUpdateMock.mockResolvedValue({});
     txUploadRecordUpdateMock.mockResolvedValue({});
     transactionMock.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         productVersion: {
-          findFirst: txProductVersionFindFirstMock,
+          findUnique: txProductVersionFindFirstMock,
           updateMany: txProductVersionUpdateManyMock,
           update: txProductVersionUpdateMock,
         },

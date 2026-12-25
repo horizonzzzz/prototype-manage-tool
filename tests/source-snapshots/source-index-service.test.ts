@@ -28,6 +28,7 @@ import {
   queryComponentContext,
   queryTypeDefinition,
   searchSourceWithContext,
+  __resetSourceIndexArtifactCache,
 } from '@/lib/server/source-index-service';
 import { buildSourceIndexArtifact } from '@/lib/server/source-index-builder';
 import type { SourceIndexArtifact } from '@/lib/server/source-index-types';
@@ -72,6 +73,7 @@ describe('source index service', { timeout: SOURCE_INDEX_INTEGRATION_TIMEOUT_MS 
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    __resetSourceIndexArtifactCache();
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'source-index-service-'));
     snapshotDir = path.join(tmpDir, 'snapshot');
 
@@ -684,6 +686,30 @@ describe('source index service', { timeout: SOURCE_INDEX_INTEGRATION_TIMEOUT_MS 
       truncated: false,
     });
     expect(resolvePublishedSnapshotVersionMock).toHaveBeenCalledWith(scope, 'crm', 'default');
+  });
+
+  test('reuses cached parsed artifact for repeated queries and reparses when content changes', async () => {
+    const artifact = await createSemanticArtifact();
+    mockReadySnapshot(artifact);
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const artifactParseCount = () =>
+      parseSpy.mock.calls.filter(
+        ([value]) => typeof value === 'string' && value.includes('"snapshotVersionId":101'),
+      ).length;
+
+    try {
+      await queryCodebaseSummary(scope, { productKey: 'crm', selector: 'latest' });
+      expect(artifactParseCount()).toBe(1);
+
+      await queryCodebaseSummary(scope, { productKey: 'crm', selector: 'latest' });
+      expect(artifactParseCount()).toBe(1);
+
+      mockReadySnapshot({ ...artifact, generatedAt: '2024-02-02T00:00:00.000Z' });
+      await queryCodebaseSummary(scope, { productKey: 'crm', selector: 'latest' });
+      expect(artifactParseCount()).toBe(2);
+    } finally {
+      parseSpy.mockRestore();
+    }
   });
 
   test('returns structured non-ready status when index is pending without scheduling a backfill from the query path', async () => {

@@ -47,6 +47,7 @@ vi.mock('fs-extra', () => ({
 vi.mock('@/lib/config', () => ({
   appConfig: {
     prototypesDir: 'C:/prototypes-root',
+    buildJobsDir: 'C:/build-jobs-root',
   },
 }));
 
@@ -87,6 +88,8 @@ describe('deleteVersion', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     pathExistsMock.mockResolvedValue(false);
+    uploadRecordFindFirstMock.mockResolvedValue(null);
+    uploadRecordFindManyMock.mockResolvedValue([{ id: 21 }]);
     transactionMock.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         productVersion: {
@@ -98,7 +101,7 @@ describe('deleteVersion', () => {
     );
   });
 
-  test('cleans up published assets and source snapshots for a deleted version', async () => {
+  test('cleans up published assets, source snapshots, and build job dirs for a deleted version', async () => {
     productVersionFindFirstMock
       .mockResolvedValueOnce({
         id: 11,
@@ -118,8 +121,28 @@ describe('deleteVersion', () => {
     expect(transactionMock).toHaveBeenCalledTimes(1);
     expect(productVersionDeleteMock).toHaveBeenCalledWith({ where: { id: 11 } });
     expect(removeMock).toHaveBeenCalledWith(path.join('C:/prototypes-root', 'user-1', 'crm', 'v1.0.0'));
+    expect(removeMock).toHaveBeenCalledWith(path.join('C:/build-jobs-root', '21'));
     expect(deleteSourceSnapshotForVersionMock).toHaveBeenCalledWith('user-1', 'crm', 'v1.0.0');
     expect(deleteSourceIndexForVersionMock).toHaveBeenCalledWith('user-1', 'crm', 'v1.0.0');
+  });
+
+  test('rejects deleting a version that still has an active build job', async () => {
+    productVersionFindFirstMock.mockResolvedValueOnce({
+      id: 11,
+      version: 'v1.0.0',
+      productId: 1,
+      product: { key: 'crm' },
+      status: 'building',
+    });
+    uploadRecordFindFirstMock.mockResolvedValueOnce({ id: 88 });
+
+    await expect(deleteVersion('user-1', 11)).rejects.toThrow(
+      'Version has an active build job; please wait until it finishes',
+    );
+
+    expect(transactionMock).not.toHaveBeenCalled();
+    expect(removeMock).not.toHaveBeenCalled();
+    expect(uploadRecordDeleteManyMock).not.toHaveBeenCalled();
   });
 });
 
@@ -127,6 +150,8 @@ describe('deleteProduct', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     pathExistsMock.mockResolvedValue(false);
+    uploadRecordFindFirstMock.mockResolvedValue(null);
+    uploadRecordFindManyMock.mockResolvedValue([{ id: 31 }, { id: 32 }]);
     transactionMock.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
         uploadRecord: {
@@ -139,7 +164,7 @@ describe('deleteProduct', () => {
     );
   });
 
-  test('removes upload records, product data, and published files for an existing product', async () => {
+  test('removes upload records, product data, published files, and build job dirs for an existing product', async () => {
     productFindFirstMock.mockResolvedValue({
       id: 1,
       key: 'crm',
@@ -164,8 +189,27 @@ describe('deleteProduct', () => {
       where: { id: 1 },
     });
     expect(removeMock).toHaveBeenCalledWith(path.join('C:/prototypes-root', 'user-1', 'crm'));
+    expect(removeMock).toHaveBeenCalledWith(path.join('C:/build-jobs-root', '31'));
+    expect(removeMock).toHaveBeenCalledWith(path.join('C:/build-jobs-root', '32'));
     expect(deleteSourceSnapshotsForProductMock).toHaveBeenCalledWith('user-1', 'crm');
     expect(deleteSourceIndexesForProductMock).toHaveBeenCalledWith('user-1', 'crm');
+  });
+
+  test('rejects deleting a product that still has an active build job', async () => {
+    productFindFirstMock.mockResolvedValue({
+      id: 1,
+      key: 'crm',
+      versions: [{ id: 11, version: 'v1.0.0' }],
+    });
+    uploadRecordFindFirstMock.mockResolvedValueOnce({ id: 99 });
+
+    await expect(deleteProduct('user-1', 'crm')).rejects.toThrow(
+      'Product has an active build job; please wait until it finishes',
+    );
+
+    expect(transactionMock).not.toHaveBeenCalled();
+    expect(removeMock).not.toHaveBeenCalled();
+    expect(deleteSourceSnapshotsForProductMock).not.toHaveBeenCalled();
   });
 
   test('throws when deleting a missing product', async () => {
@@ -219,18 +263,6 @@ describe('getVersionDownloadabilityMap', () => {
       'v3.0.0': false,
     });
   });
-
-  test('gracefully degrades to disabled downloads when the sqlite schema is too old', async () => {
-    uploadRecordFindManyMock.mockRejectedValue(
-      Object.assign(new Error('The column `main.UploadRecord.sourceArchivePath` does not exist in the current database.'), {
-        code: 'P2022',
-      }),
-    );
-
-    await expect(getVersionDownloadabilityMap('user-1', 'crm', ['v1.0.0'])).resolves.toEqual({
-      'v1.0.0': false,
-    });
-  });
 });
 
 describe('getVersionSourceArchive', () => {
@@ -250,20 +282,5 @@ describe('getVersionSourceArchive', () => {
       fileName: 'crm-v1.zip',
       filePath: 'C:/archives/crm-v1.zip',
     });
-  });
-
-  test('returns null when the upload record query hits an old sqlite schema', async () => {
-    productVersionFindFirstMock.mockResolvedValue({
-      id: 7,
-      version: 'v1.0.0',
-      product: { key: 'crm' },
-    });
-    uploadRecordFindFirstMock.mockRejectedValue(
-      Object.assign(new Error('no such column: main.UploadRecord.sourceArchivePath'), {
-        code: 'P2022',
-      }),
-    );
-
-    await expect(getVersionSourceArchive('user-1', 7)).resolves.toBeNull();
   });
 });
