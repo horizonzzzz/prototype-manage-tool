@@ -4,6 +4,13 @@ All notable release changes for `Prototype Manage Tool` are tracked here. GitHub
 
 ## Unreleased
 
+## 2.1.2
+
+### Fixes
+
+- Fixed preview product cards so long product titles truncate with an ellipsis instead of pushing the version selector outside the card, and selected version labels truncate cleanly inside the dropdown trigger.
+- Fixed Docker deployments by passing `AUTH_URL` through `compose.yml` so Auth.js login callbacks and sign-out redirects use the browser-facing origin.
+
 ## 2.1.1
 
 ### Features
